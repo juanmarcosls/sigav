@@ -11,7 +11,8 @@
     "db:studio": "prisma studio",
     "db:reset": "prisma migrate reset --force",
     "db:seed": "npx ts-node prisma/seed.ts",
-    "test:ia": "npx ts-node src/scripts/test-ia.ts"
+    "test:ia": "npx ts-node src/scripts/test-ia.ts",
+    "test:egreso": "npx ts-node src/scripts/test-egreso.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.27.0",
@@ -23,7 +24,9 @@
     "fastify": "^4.27.0",
     "ioredis": "^5.4.1",
     "openai": "^4.52.0",
-    "zod": "^3.23.8"
+    "zod": "^3.23.8",
+    "puppeteer": "^22.12.0",
+    "exceljs": "^4.4.0"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

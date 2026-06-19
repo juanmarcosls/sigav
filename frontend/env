@@ -1,0 +1,2 @@
+# URL del backend (en desarrollo el proxy de Vite lo maneja, esto es para producción)
+VITE_API_URL=http://localhost:3000

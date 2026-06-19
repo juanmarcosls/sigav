@@ -7,10 +7,12 @@ import { redis } from './config/redis'
 import { logger } from './utils/logger'
 import { healthRoutes } from './modules/health.routes'
 import { whatsappRoutes } from './modules/whatsapp/whatsapp.routes'
- import { authRoutes } from './modules/auth/auth.routes'
+import { authRoutes } from './modules/auth/auth.routes'
 import { lotesRoutes } from './modules/lotes/lotes.routes'
 import { stockRoutes } from './modules/stock/stock.routes'
 import { costosRoutes } from './modules/costos/costos.routes'
+import { reportesRoutes } from './modules/reportes/reportes.routes'
+import { usuariosRoutes } from './modules/usuarios/usuarios.routes'
 import { iniciarWorker } from './modules/ia/audio.worker'
 
 async function buildServer() {
@@ -45,6 +47,8 @@ async function buildServer() {
   await app.register(lotesRoutes,  { prefix: '/api/lotes'  })
   await app.register(stockRoutes,  { prefix: '/api/stock'  })
   await app.register(costosRoutes, { prefix: '/api/costos' })
+  await app.register(reportesRoutes, { prefix: '/api/reportes' })
+  await app.register(usuariosRoutes, { prefix: '/api/usuarios' })
 
   // ── Manejador de errores global ───────────────────────────────
   app.setErrorHandler((error, _request, reply) => {

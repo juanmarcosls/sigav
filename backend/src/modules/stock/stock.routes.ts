@@ -118,20 +118,49 @@ export async function stockRoutes(app: FastifyInstance) {
     return reply.code(201).send({ ok: true, mensaje: 'Ingreso registrado correctamente' })
   })
 
-  // ── GET /api/stock/movimientos — historial completo ───────────
+  // ── GET /api/stock/movimientos — historial con filtros y búsqueda ─
   app.get('/movimientos', auth, async (request, reply) => {
-    const { organizacionId }                     = request.user as any
-    const { page = 1, limit = 30, tipo, insumoId } = request.query as any
+    const { organizacionId } = request.user as any
+    const {
+      page = 1, limit = 30,
+      tipo, insumoId, loteId,
+      desde, hasta, busqueda,
+    } = request.query as any
 
     const where: any = { deposito: { organizacionId } }
+
     if (tipo)     where.tipo     = tipo
     if (insumoId) where.insumoId = insumoId
+    if (loteId)   where.loteId   = loteId
+
+    // Rango de fechas (sobre fechaRegistro)
+    if (desde || hasta) {
+      where.fechaRegistro = {}
+      if (desde) where.fechaRegistro.gte = new Date(desde)
+      if (hasta) {
+        // Incluir todo el día "hasta" — le sumamos 23:59:59
+        const fin = new Date(hasta)
+        fin.setHours(23, 59, 59, 999)
+        where.fechaRegistro.lte = fin
+      }
+    }
+
+    // Búsqueda de texto libre: nombre de insumo, lote, usuario u observaciones
+    if (busqueda && String(busqueda).trim().length > 0) {
+      const texto = String(busqueda).trim()
+      where.OR = [
+        { observaciones: { contains: texto, mode: 'insensitive' } },
+        { insumo:  { nombre: { contains: texto, mode: 'insensitive' } } },
+        { lote:    { nombre: { contains: texto, mode: 'insensitive' } } },
+        { usuario: { nombre: { contains: texto, mode: 'insensitive' } } },
+      ]
+    }
 
     const [movimientos, total] = await prisma.$transaction([
       prisma.movimientoStock.findMany({
         where,
         include: {
-          insumo:   { select: { nombre: true, unidad: true } },
+          insumo:   { select: { nombre: true, unidad: true, categoria: true } },
           deposito: { select: { nombre: true } },
           lote:     { select: { nombre: true } },
           usuario:  { select: { nombre: true } },
@@ -149,5 +178,27 @@ export async function stockRoutes(app: FastifyInstance) {
       page:  Number(page),
       pages: Math.ceil(total / limit),
     })
+  })
+
+  // ── GET /api/stock/movimientos/filtros — opciones para los selects ─
+  // Devuelve la lista de insumos y lotes disponibles, para poblar los
+  // dropdowns de filtro sin tener que llamar a otros endpoints.
+  app.get('/movimientos/filtros', auth, async (request, reply) => {
+    const { organizacionId } = request.user as any
+
+    const [insumos, lotes] = await prisma.$transaction([
+      prisma.insumo.findMany({
+        where:   { organizacionId },
+        select:  { id: true, nombre: true },
+        orderBy: { nombre: 'asc' },
+      }),
+      prisma.lote.findMany({
+        where:   { campo: { organizacionId } },
+        select:  { id: true, nombre: true },
+        orderBy: { nombre: 'asc' },
+      }),
+    ])
+
+    return reply.send({ insumos, lotes })
   })
 }

@@ -167,14 +167,14 @@ async function main() {
     console.log(`✅ Insumo: ${insumo.nombre}`)
   }
 
-  // ── 7. Stock inicial ──────────────────────────────────────────
+  // ── 7. Stock inicial (con precio de referencia en USD por unidad) ─
   const stockInicial = [
-    { insumoId: 'insumo-gasoil',    depositoId: 'deposito-tanque-gasoil',     cantidad: 2000 },
-    { insumoId: 'insumo-glifosato', depositoId: 'deposito-galpon-principal',   cantidad: 500  },
-    { insumoId: 'insumo-urea',      depositoId: 'deposito-galpon-principal',   cantidad: 5000 },
-    { insumoId: 'insumo-24d',       depositoId: 'deposito-galpon-principal',   cantidad: 200  },
-    { insumoId: 'insumo-atrazina',  depositoId: 'deposito-galpon-principal',   cantidad: 150  },
-    { insumoId: 'insumo-soja',      depositoId: 'deposito-galpon-principal',   cantidad: 3000 },
+    { insumoId: 'insumo-gasoil',    depositoId: 'deposito-tanque-gasoil',     cantidad: 2000, costoUsd: 0.95 },  // USD/litro
+    { insumoId: 'insumo-glifosato', depositoId: 'deposito-galpon-principal',  cantidad: 500,  costoUsd: 4.20 },  // USD/litro
+    { insumoId: 'insumo-urea',      depositoId: 'deposito-galpon-principal', cantidad: 5000, costoUsd: 0.62 },  // USD/kg
+    { insumoId: 'insumo-24d',       depositoId: 'deposito-galpon-principal', cantidad: 200,  costoUsd: 5.80 },  // USD/litro
+    { insumoId: 'insumo-atrazina',  depositoId: 'deposito-galpon-principal', cantidad: 150,  costoUsd: 3.10 },  // USD/kg
+    { insumoId: 'insumo-soja',      depositoId: 'deposito-galpon-principal', cantidad: 3000, costoUsd: 0.55 },  // USD/kg
   ]
 
   for (const s of stockInicial) {
@@ -185,11 +185,11 @@ async function main() {
           depositoId: s.depositoId,
         },
       },
-      update: {},  // No pisamos si ya existe
+      update: { costoUsd: s.costoUsd },  // Actualizamos el precio si ya existía el stock
       create: s,
     })
   }
-  console.log('✅ Stock inicial cargado')
+  console.log('✅ Stock inicial cargado (con precios de referencia)')
 
   // ── 8. Campaña activa en cada lote ───────────────────────────
   const loteIds = ['lote-el-tala', 'lote-la-paloma', 'lote-norte']

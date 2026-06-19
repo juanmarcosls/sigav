@@ -14,6 +14,7 @@ import {
   validarStock,
 } from './resolver.service'
 import { DatosEgreso } from './prompts'
+import { obtenerCotizacionDolar } from '../cotizacion/cotizacion.service'
 
 export function iniciarWorker() {
   const worker = new Worker<AudioJob>(
@@ -152,21 +153,45 @@ async function procesarEgreso(
   // Campaña activa del lote
   const campana = await resolverCampanaActiva(lote.id)
 
+  // Buscar el último precio de compra registrado para este insumo en este depósito
+  const stockActual = await prisma.stockActual.findUnique({
+    where: { insumoId_depositoId: { insumoId: insumo.id, depositoId: deposito.id } },
+  })
+
+  // Cotización del dólar del día (cacheada 5 min en Redis)
+  const { promedio: cotizacionDolar } = await obtenerCotizacionDolar()
+
+  // Costo del movimiento: precio unitario (USD si está cargado, sino convertimos ARS) × cantidad
+  let precioUnitarioUsd = stockActual?.costoUsd ?? null
+  if (!precioUnitarioUsd && stockActual?.costoArs) {
+    precioUnitarioUsd = stockActual.costoArs / cotizacionDolar
+  }
+  // Si nunca se cargó precio de compra para este insumo, el costo queda en 0
+  // y se loguea la advertencia — no podemos inventar un precio.
+  if (!precioUnitarioUsd) {
+    logger.warn(`Sin precio de compra registrado para ${insumo.nombre} — costo imputado en USD 0`)
+  }
+
+  const montoUsd = Math.round((precioUnitarioUsd ?? 0) * datos.cantidad * 100) / 100
+  const montoArs = Math.round(montoUsd * cotizacionDolar * 100) / 100
+
   // Registrar todo en una transacción de DB
   await prisma.$transaction(async (tx) => {
     // 1. Movimiento de stock
     const movimiento = await tx.movimientoStock.create({
       data: {
-        tipo:          'EGRESO',
-        cantidad:      datos.cantidad,
-        insumoId:      insumo.id,
-        depositoId:    deposito.id,
-        loteId:        lote.id,
-        campanaId:     campana?.id,
+        tipo:               'EGRESO',
+        cantidad:           datos.cantidad,
+        insumoId:           insumo.id,
+        depositoId:         deposito.id,
+        loteId:             lote.id,
+        campanaId:          campana?.id,
         usuarioId,
         audioId,
-        observaciones: datos.laborRealizada,
-        fechaLabor:    datos.fecha ? new Date(datos.fecha) : new Date(),
+        observaciones:      datos.laborRealizada,
+        fechaLabor:         datos.fecha ? new Date(datos.fecha) : new Date(),
+        precioUnitarioUsd:  precioUnitarioUsd ?? undefined,
+        cotizacionUsd:      cotizacionDolar,
       },
     })
 
@@ -189,8 +214,8 @@ async function procesarEgreso(
           movimientoId:   movimiento.id,
           categoriaGasto: mapearCategoria(insumo.categoria),
           descripcion:    `${datos.laborRealizada} — ${datos.cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre}`,
-          montoUsd:       0,   // Se calcula con la cotización del día (próximo paso)
-          montoArs:       0,
+          montoUsd,
+          montoArs,
         },
       })
     }

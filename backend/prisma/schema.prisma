@@ -1,0 +1,362 @@
+// SIGAV — Schema de base de datos
+// Ejecutar: npx prisma migrate dev --name init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// ORGANIZACIÓN Y USUARIOS
+// ─────────────────────────────────────────────
+
+model Organizacion {
+  id          String   @id @default(cuid())
+  nombre      String
+  cuit        String?  @unique
+  plan        Plan     @default(BASICO)
+  creadoEn    DateTime @default(now())
+
+  campos      Campo[]
+  usuarios    Usuario[]
+  depositos   Deposito[]
+  insumos     Insumo[]
+  proveedores Proveedor[]
+  compras     Compra[]
+  ventas      Venta[]
+  audios      AudioRegistro[]
+}
+
+enum Plan {
+  BASICO     // Pequeño productor
+  PRO        // Mediano productor
+  ENTERPRISE // Pool de siembra / multi-campo
+}
+
+model Usuario {
+  id             String       @id @default(cuid())
+  nombre         String
+  telefono       String       @unique  // Número WhatsApp (ej: 5493516XXXXXXX)
+  email          String?      @unique
+  rol            Rol          @default(OPERARIO)
+  organizacionId String
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+  creadoEn       DateTime     @default(now())
+  activo         Boolean      @default(true)
+
+  audios         AudioRegistro[]
+  movimientos    MovimientoStock[]
+}
+
+enum Rol {
+  ADMIN      // Dueño / administrador
+  AGRONOMO   // Ingeniería agronómica
+  OPERARIO   // Maquinista / peón
+  CONTABLE   // Solo lectura de reportes
+}
+
+// ─────────────────────────────────────────────
+// ESTRUCTURA PRODUCTIVA
+// ─────────────────────────────────────────────
+
+model Campo {
+  id             String       @id @default(cuid())
+  nombre         String                         // "La Argentina", "San Juan"
+  hectareas      Float
+  provincia      String?
+  partido        String?
+  organizacionId String
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+  creadoEn       DateTime     @default(now())
+
+  lotes          Lote[]
+  depositos      Deposito[]
+}
+
+model Lote {
+  id          String   @id @default(cuid())
+  nombre      String                            // "El Tala", "La Paloma", "Lote 5"
+  hectareas   Float
+  campoId     String
+  campo       Campo    @relation(fields: [campoId], references: [id])
+  creadoEn    DateTime @default(now())
+
+  // Alias para que la IA reconozca variantes del nombre
+  // Ej: ["el tala", "tala", "lote el tala"]
+  aliases     String[] @default([])
+
+  campanas    Campana[]
+  movimientos MovimientoStock[]
+}
+
+model Campana {
+  id           String        @id @default(cuid())
+  nombre       String                            // "Soja 24/25", "Trigo 25"
+  cultivo      TipoCultivo
+  fechaInicio  DateTime
+  fechaFin     DateTime?
+  presupuesto  Float?                            // USD por hectárea presupuestado
+  loteId       String
+  lote         Lote          @relation(fields: [loteId], references: [id])
+  creadoEn     DateTime      @default(now())
+
+  costos       CostoLote[]
+  movimientos  MovimientoStock[]
+}
+
+enum TipoCultivo {
+  SOJA
+  MAIZ
+  TRIGO
+  GIRASOL
+  SORGO
+  ALFALFA
+  BOVINOS_CARNE
+  BOVINOS_LECHE
+  PORCINOS
+  OTRO
+}
+
+// ─────────────────────────────────────────────
+// STOCK E INSUMOS
+// ─────────────────────────────────────────────
+
+model Deposito {
+  id             String       @id @default(cuid())
+  nombre         String                          // "Galpón norte", "Tanque principal"
+  tipo           TipoDeposito
+  campoId        String?
+  campo          Campo?       @relation(fields: [campoId], references: [id])
+  organizacionId String
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+  creadoEn       DateTime     @default(now())
+
+  stocks         StockActual[]
+  movimientos    MovimientoStock[]
+}
+
+enum TipoDeposito {
+  GALPON
+  TANQUE_COMBUSTIBLE
+  SILO
+  OTRO
+}
+
+model Insumo {
+  id             String        @id @default(cuid())
+  nombre         String                            // "Glifosato", "Gasoil", "Urea"
+  categoria      CategoriaInsumo
+  unidad         UnidadMedida
+  organizacionId String
+  organizacion   Organizacion  @relation(fields: [organizacionId], references: [id])
+  creadoEn       DateTime      @default(now())
+
+  // Alias para que la IA lo reconozca con distintos nombres
+  // Ej: ["gasoil", "gas oil", "combustible", "diesel"]
+  aliases        String[]      @default([])
+
+  stocks         StockActual[]
+  movimientos    MovimientoStock[]
+  compras        ItemCompra[]
+}
+
+enum CategoriaInsumo {
+  COMBUSTIBLE
+  AGROQUIMICO_HERBICIDA
+  AGROQUIMICO_INSECTICIDA
+  AGROQUIMICO_FUNGICIDA
+  FERTILIZANTE
+  SEMILLA
+  VETERINARIO
+  LUBRICANTE
+  REPUESTO
+  OTRO
+}
+
+enum UnidadMedida {
+  LITROS
+  KILOS
+  GRAMOS
+  TONELADAS
+  UNIDADES
+  BOLSAS
+  METROS
+}
+
+// Stock actual por depósito (tabla de estado, no historial)
+model StockActual {
+  id          String   @id @default(cuid())
+  insumoId    String
+  depositoId  String
+  cantidad    Float    @default(0)
+  // Valorización
+  costoUsd    Float?   // Último precio de compra en USD
+  costoArs    Float?   // Último precio de compra en ARS
+  actualizadoEn DateTime @updatedAt
+
+  insumo      Insumo   @relation(fields: [insumoId], references: [id])
+  deposito    Deposito @relation(fields: [depositoId], references: [id])
+
+  @@unique([insumoId, depositoId])
+}
+
+// ─────────────────────────────────────────────
+// MOVIMIENTOS (corazón del sistema)
+// ─────────────────────────────────────────────
+
+model MovimientoStock {
+  id            String          @id @default(cuid())
+  tipo          TipoMovimiento
+  cantidad      Float
+  insumoId      String
+  depositoId    String
+  loteId        String?                           // null si es compra a depósito general
+  campanaId     String?
+  usuarioId     String
+  audioId       String?                           // Referencia al audio de origen
+  fechaRegistro DateTime        @default(now())
+  fechaLabor    DateTime?                         // Fecha real del trabajo en campo
+  observaciones String?
+
+  // Precios al momento del movimiento
+  precioUnitarioUsd Float?
+  precioUnitarioArs Float?
+  cotizacionUsd     Float?                        // Cotización del dólar del día
+
+  insumo        Insumo          @relation(fields: [insumoId], references: [id])
+  deposito      Deposito        @relation(fields: [depositoId], references: [id])
+  lote          Lote?           @relation(fields: [loteId], references: [id])
+  campana       Campana?        @relation(fields: [campanaId], references: [id])
+  usuario       Usuario         @relation(fields: [usuarioId], references: [id])
+  audio         AudioRegistro?  @relation(fields: [audioId], references: [id])
+  costos        CostoLote[]
+}
+
+enum TipoMovimiento {
+  INGRESO    // Compra / recepción
+  EGRESO     // Aplicación en lote / consumo
+  AJUSTE     // Corrección manual de inventario
+  DEVOLUCION // Devolución a proveedor
+}
+
+// ─────────────────────────────────────────────
+// COSTOS POR LOTE
+// ─────────────────────────────────────────────
+
+model CostoLote {
+  id              String     @id @default(cuid())
+  campanaId       String
+  movimientoId    String?
+  categoriaGasto  CategoriaGasto
+  descripcion     String
+  montoUsd        Float
+  montoArs        Float
+  fechaRegistro   DateTime   @default(now())
+
+  campana         Campana    @relation(fields: [campanaId], references: [id])
+  movimiento      MovimientoStock? @relation(fields: [movimientoId], references: [id])
+}
+
+enum CategoriaGasto {
+  SEMILLA
+  FERTILIZACION
+  PROTECCION_CULTIVO   // Herbicidas, insecticidas, fungicidas
+  COMBUSTIBLE
+  LABOR_PROPIA
+  LABOR_CONTRATISTA
+  FLETE
+  ANALISIS_SUELO
+  GASTO_ESTRUCTURA     // Alquileres, sueldos, seguros
+  OTRO
+}
+
+// ─────────────────────────────────────────────
+// COMPRAS Y VENTAS
+// ─────────────────────────────────────────────
+
+model Proveedor {
+  id             String       @id @default(cuid())
+  nombre         String
+  cuit           String?
+  telefono       String?
+  organizacionId String
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+
+  compras        Compra[]
+}
+
+model Compra {
+  id             String       @id @default(cuid())
+  proveedorId    String?
+  organizacionId String
+  fecha          DateTime     @default(now())
+  totalArs       Float
+  totalUsd       Float?
+  cotizacion     Float?       // USD del día
+  remito         String?
+  observaciones  String?
+
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+  proveedor      Proveedor?   @relation(fields: [proveedorId], references: [id])
+  items          ItemCompra[]
+}
+
+model ItemCompra {
+  id          String  @id @default(cuid())
+  compraId    String
+  insumoId    String
+  cantidad    Float
+  precioUnit  Float   // En ARS
+  precioUsd   Float?
+
+  compra      Compra  @relation(fields: [compraId], references: [id])
+  insumo      Insumo  @relation(fields: [insumoId], references: [id])
+}
+
+model Venta {
+  id             String       @id @default(cuid())
+  cultivo        TipoCultivo
+  campanaId      String?
+  fecha          DateTime     @default(now())
+  toneladas      Float
+  precioTon      Float        // USD/ton
+  totalUsd       Float
+  totalArs       Float?
+  organizacionId String
+  organizacion   Organizacion @relation(fields: [organizacionId], references: [id])
+}
+
+// ─────────────────────────────────────────────
+// AUDIOS E IA (trazabilidad completa)
+// ─────────────────────────────────────────────
+
+model AudioRegistro {
+  id              String        @id @default(cuid())
+  usuarioId       String
+  organizacionId  String
+  urlAudio        String                            // URL en R2/S3
+  duracionSeg     Float?
+  transcripcion   String?                           // Texto de Whisper
+  entidadesJson   Json?                             // JSON extraído por Claude
+  estadoProceso   EstadoProceso @default(PENDIENTE)
+  errorMensaje    String?
+  creadoEn        DateTime      @default(now())
+  procesadoEn     DateTime?
+
+  usuario         Usuario       @relation(fields: [usuarioId], references: [id])
+  organizacion    Organizacion  @relation(fields: [organizacionId], references: [id])
+  movimientos     MovimientoStock[]
+}
+
+enum EstadoProceso {
+  PENDIENTE      // En cola
+  TRANSCRIBIENDO // Whisper procesando
+  EXTRAYENDO     // Claude extrayendo entidades
+  VALIDANDO      // Esperando confirmación del usuario
+  COMPLETADO     // Registrado en base de datos
+  ERROR          // Fallo en el proceso
+}

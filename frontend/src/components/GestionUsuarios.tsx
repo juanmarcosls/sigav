@@ -58,14 +58,14 @@ export default function GestionUsuarios() {
 
   return (
     <div className="card">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+      <div className="card-header-flex" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
         <div className="card-titulo" style={{ margin: 0 }}>Usuarios de la organización</div>
         <button className="btn-primario" onClick={() => setModal('crear')}>
           + Agregar usuario
         </button>
       </div>
 
-      <table className="tabla">
+      <table className="tabla tabla-responsive">
         <thead>
           <tr>
             <th>Nombre</th>
@@ -79,24 +79,24 @@ export default function GestionUsuarios() {
         <tbody>
           {usuarios.map(u => (
             <tr key={u.id} style={{ opacity: u.activo ? 1 : 0.5 }}>
-              <td style={{ fontWeight: 500 }}>
+              <td data-label="Nombre" style={{ fontWeight: 500 }}>
                 {u.nombre} {u.id === miUsuarioId && <span style={{ fontSize: 11, color: 'var(--polvo)' }}>(tú)</span>}
               </td>
-              <td className="num" style={{ fontSize: 13 }}>{u.telefono}</td>
-              <td>
+              <td data-label="Teléfono" className="num" style={{ fontSize: 13 }}>{u.telefono}</td>
+              <td data-label="Rol">
                 <span style={{ color: COLOR_ROL[u.rol], fontWeight: 500, fontSize: 13 }}>
                   {ETIQUETAS_ROL[u.rol]}
                 </span>
               </td>
-              <td style={{ fontSize: 12, color: 'var(--polvo)' }}>
+              <td data-label="Actividad" style={{ fontSize: 12, color: 'var(--polvo)' }}>
                 {u.audiosEnviados} audios · {u.movimientos} movimientos
               </td>
-              <td>
+              <td data-label="Estado">
                 <span className={`badge ${u.activo ? 'badge-ok' : 'badge-critico'}`}>
                   {u.activo ? 'Activo' : 'Inactivo'}
                 </span>
               </td>
-              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+              <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                 <button className="btn-link" onClick={() => setModal(u)}>Editar</button>
                 {u.id !== miUsuarioId && (
                   u.activo

@@ -23,7 +23,7 @@ async function buildServer() {
   // ── Plugins globales ──────────────────────────────────────────
   await app.register(cors, {
     origin: process.env.NODE_ENV === 'production'
-      ? ['https://tu-dominio.com']
+      ? [process.env.FRONTEND_URL ?? '']
       : true,
   })
 

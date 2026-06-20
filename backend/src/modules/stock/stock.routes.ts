@@ -1,6 +1,7 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../../config/prisma'
+import { editarMovimiento, eliminarMovimiento } from './movimiento.service'
 
 export async function stockRoutes(app: FastifyInstance) {
   const auth = { onRequest: [app.authenticate] }
@@ -118,6 +119,85 @@ export async function stockRoutes(app: FastifyInstance) {
     return reply.code(201).send({ ok: true, mensaje: 'Ingreso registrado correctamente' })
   })
 
+  // ── POST /api/stock/egreso — registrar egreso manual (desde dashboard) ─
+  const egresoSchema = z.object({
+    insumoId:      z.string(),
+    depositoId:    z.string(),
+    loteId:        z.string().optional(),
+    cantidad:      z.number().positive(),
+    observaciones: z.string().optional(),
+  })
+
+  app.post('/egreso', auth, async (request, reply) => {
+    const body = egresoSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten() })
+    }
+
+    const { usuarioId, organizacionId } = request.user as any
+    const { insumoId, depositoId, loteId, cantidad, observaciones } = body.data
+
+    // Verificar stock suficiente
+    const stockActual = await prisma.stockActual.findUnique({
+      where: { insumoId_depositoId: { insumoId, depositoId } },
+    })
+    if (!stockActual || stockActual.cantidad < cantidad) {
+      return reply.code(400).send({
+        error: `Stock insuficiente. Disponible: ${stockActual?.cantidad ?? 0}`,
+      })
+    }
+
+    // Buscar campaña activa del lote, si se indicó uno
+    const campana = loteId
+      ? await prisma.campana.findFirst({ where: { loteId, fechaFin: null } })
+      : null
+
+    // Cotización y cálculo de costo, igual que en el worker de audio
+    const { obtenerCotizacionDolar } = await import('../cotizacion/cotizacion.service')
+    const { promedio: cotizacionDolar } = await obtenerCotizacionDolar()
+    const precioUnitarioUsd = stockActual.costoUsd ?? (stockActual.costoArs ? stockActual.costoArs / cotizacionDolar : 0)
+    const montoUsd = Math.round(precioUnitarioUsd * cantidad * 100) / 100
+    const montoArs = Math.round(montoUsd * cotizacionDolar * 100) / 100
+
+    await prisma.$transaction(async (tx) => {
+      const movimiento = await tx.movimientoStock.create({
+        data: {
+          tipo:              'EGRESO',
+          cantidad,
+          insumoId,
+          depositoId,
+          loteId,
+          campanaId:         campana?.id,
+          usuarioId,
+          observaciones:     observaciones ?? 'Carga manual desde dashboard',
+          precioUnitarioUsd,
+          cotizacionUsd:     cotizacionDolar,
+        },
+      })
+
+      await tx.stockActual.update({
+        where: { insumoId_depositoId: { insumoId, depositoId } },
+        data:  { cantidad: { decrement: cantidad } },
+      })
+
+      if (campana) {
+        const insumo = await tx.insumo.findUnique({ where: { id: insumoId } })
+        await tx.costoLote.create({
+          data: {
+            campanaId:      campana.id,
+            movimientoId:   movimiento.id,
+            categoriaGasto: mapearCategoriaInsumo(insumo?.categoria ?? 'OTRO'),
+            descripcion:    observaciones || `Egreso manual de ${insumo?.nombre ?? 'insumo'}`,
+            montoUsd,
+            montoArs,
+          },
+        })
+      }
+    })
+
+    return reply.code(201).send({ ok: true, mensaje: 'Egreso registrado correctamente' })
+  })
+
   // ── GET /api/stock/movimientos — historial con filtros y búsqueda ─
   app.get('/movimientos', auth, async (request, reply) => {
     const { organizacionId } = request.user as any
@@ -186,10 +266,10 @@ export async function stockRoutes(app: FastifyInstance) {
   app.get('/movimientos/filtros', auth, async (request, reply) => {
     const { organizacionId } = request.user as any
 
-    const [insumos, lotes] = await prisma.$transaction([
+    const [insumos, lotes, depositos] = await prisma.$transaction([
       prisma.insumo.findMany({
         where:   { organizacionId },
-        select:  { id: true, nombre: true },
+        select:  { id: true, nombre: true, unidad: true },
         orderBy: { nombre: 'asc' },
       }),
       prisma.lote.findMany({
@@ -197,8 +277,69 @@ export async function stockRoutes(app: FastifyInstance) {
         select:  { id: true, nombre: true },
         orderBy: { nombre: 'asc' },
       }),
+      prisma.deposito.findMany({
+        where:   { organizacionId },
+        select:  { id: true, nombre: true },
+        orderBy: { nombre: 'asc' },
+      }),
     ])
 
-    return reply.send({ insumos, lotes })
+    return reply.send({ insumos, lotes, depositos })
   })
+
+  // ── PATCH /api/stock/movimientos/:id — corregir un movimiento ───
+  const editarSchema = z.object({
+    cantidad:      z.number().positive().optional(),
+    observaciones: z.string().nullable().optional(),
+    fechaLabor:    z.string().nullable().optional(), // ISO date string
+  })
+
+  app.patch<{ Params: { id: string } }>('/movimientos/:id', auth, async (request, reply) => {
+    const { id } = request.params
+    const { organizacionId } = request.user as any
+
+    const body = editarSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten().fieldErrors })
+    }
+
+    try {
+      const actualizado = await editarMovimiento(id, organizacionId, {
+        cantidad:      body.data.cantidad,
+        observaciones: body.data.observaciones,
+        fechaLabor:    body.data.fechaLabor ? new Date(body.data.fechaLabor) : body.data.fechaLabor,
+      })
+      return reply.send(actualizado)
+    } catch (error) {
+      const mensaje = error instanceof Error ? error.message : 'No se pudo editar el movimiento'
+      return reply.code(400).send({ error: mensaje })
+    }
+  })
+
+  // ── DELETE /api/stock/movimientos/:id — eliminar y revertir efectos ─
+  app.delete<{ Params: { id: string } }>('/movimientos/:id', auth, async (request, reply) => {
+    const { id } = request.params
+    const { organizacionId } = request.user as any
+
+    try {
+      await eliminarMovimiento(id, organizacionId)
+      return reply.send({ ok: true, mensaje: 'Movimiento eliminado y stock actualizado' })
+    } catch (error) {
+      const mensaje = error instanceof Error ? error.message : 'No se pudo eliminar el movimiento'
+      return reply.code(400).send({ error: mensaje })
+    }
+  })
+}
+
+// ── Helper compartido con audio.worker.ts ──────────────────────────
+function mapearCategoriaInsumo(categoriaInsumo: string): string {
+  const mapa: Record<string, string> = {
+    'COMBUSTIBLE':              'COMBUSTIBLE',
+    'AGROQUIMICO_HERBICIDA':    'PROTECCION_CULTIVO',
+    'AGROQUIMICO_INSECTICIDA':  'PROTECCION_CULTIVO',
+    'AGROQUIMICO_FUNGICIDA':    'PROTECCION_CULTIVO',
+    'FERTILIZANTE':             'FERTILIZACION',
+    'SEMILLA':                  'SEMILLA',
+  }
+  return mapa[categoriaInsumo] ?? 'OTRO'
 }

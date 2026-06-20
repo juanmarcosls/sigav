@@ -144,7 +144,7 @@ function Dashboard({
                   fontSize: 12, fontWeight: 500, opacity: exportando ? 0.7 : 1,
                 }}
               >
-                <Icon.pdf /> {exportando ? `Generando ${exportando.toUpperCase()}...` : 'Exportar'}
+                <Icon.pdf /> <span className="btn-exportar-texto">{exportando ? `Generando ${exportando.toUpperCase()}...` : 'Exportar'}</span>
               </button>
 
               {menuAbierto && (
@@ -156,7 +156,7 @@ function Dashboard({
                   <div style={{
                     position: 'absolute', top: '110%', right: 0, zIndex: 61,
                     background: 'var(--blanco)', border: '1px solid var(--borde)', borderRadius: 6,
-                    boxShadow: 'var(--sombra)', minWidth: 160, overflow: 'hidden',
+                    boxShadow: 'var(--sombra)', minWidth: 160, maxWidth: '90vw', overflow: 'hidden',
                   }}>
                     <div
                       onClick={() => handleExportar('pdf')}
@@ -182,7 +182,7 @@ function Dashboard({
               onClick={recargar}
               style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--polvo)', display: 'flex', alignItems: 'center', gap: 4 }}
             >
-              <Icon.refresh /> <span style={{ fontSize: 12 }}>Actualizar</span>
+              <Icon.refresh /> <span className="btn-exportar-texto" style={{ fontSize: 12 }}>Actualizar</span>
             </button>
           </div>
         </header>
@@ -314,7 +314,7 @@ function VistaStock({ stock }: { stock: any[] }) {
       {categorias.map(cat => (
         <div className="card" key={cat}>
           <div className="card-titulo">{cat.replace(/_/g, ' ')}</div>
-          <table className="tabla">
+          <table className="tabla tabla-responsive">
             <thead>
               <tr>
                 <th>Insumo</th>
@@ -326,10 +326,10 @@ function VistaStock({ stock }: { stock: any[] }) {
             <tbody>
               {stock.filter(s => s.categoria === cat).map(s => (
                 <tr key={s.insumoId}>
-                  <td>{s.nombre}</td>
-                  <td><span className="num">{s.total.toLocaleString('es-AR')}</span></td>
-                  <td style={{ color: 'var(--polvo)', fontSize: 13 }}>{s.unidad.toLowerCase()}</td>
-                  <td style={{ fontSize: 13 }}>{s.depositos.map((d: any) => d.nombre).join(', ')}</td>
+                  <td data-label="Insumo">{s.nombre}</td>
+                  <td data-label="Total"><span className="num">{s.total.toLocaleString('es-AR')}</span></td>
+                  <td data-label="Unidad" style={{ color: 'var(--polvo)', fontSize: 13 }}>{s.unidad.toLowerCase()}</td>
+                  <td data-label="Depósito" style={{ fontSize: 13 }}>{s.depositos.map((d: any) => d.nombre).join(', ')}</td>
                 </tr>
               ))}
             </tbody>
@@ -345,7 +345,7 @@ function VistaLotes({ costos }: { costos: any[] }) {
   return (
     <div className="card">
       <div className="card-titulo">Lotes en campaña activa</div>
-      <table className="tabla">
+      <table className="tabla tabla-responsive">
         <thead>
           <tr>
             <th>Lote</th>
@@ -363,21 +363,21 @@ function VistaLotes({ costos }: { costos: any[] }) {
           ) : (
             costos.map((c, i) => (
               <tr key={i}>
-                <td style={{ fontWeight: 500 }}>{c.lote}</td>
-                <td style={{ fontSize: 13, color: 'var(--polvo)' }}>{c.campana}</td>
-                <td><span className="num">{c.hectareas}</span></td>
-                <td><span className="num">USD {c.costoUsdHa}</span></td>
-                <td><span className="num" style={{ color: 'var(--polvo)' }}>
+                <td data-label="Lote" style={{ fontWeight: 500 }}>{c.lote}</td>
+                <td data-label="Campaña" style={{ fontSize: 13, color: 'var(--polvo)' }}>{c.campana}</td>
+                <td data-label="Hectáreas"><span className="num">{c.hectareas}</span></td>
+                <td data-label="Costo/ha"><span className="num">USD {c.costoUsdHa}</span></td>
+                <td data-label="Presupuesto"><span className="num" style={{ color: 'var(--polvo)' }}>
                   {c.presupuestoHa ? `USD ${c.presupuestoHa}` : '—'}
                 </span></td>
-                <td>
+                <td data-label="Desvío">
                   {c.desvioUsdHa !== null ? (
                     <span className={`num ${c.desvioUsdHa > 0 ? 'desvio-pos' : 'desvio-neg'}`}>
                       {c.desvioUsdHa > 0 ? '+' : ''}{c.desvioUsdHa}
                     </span>
                   ) : '—'}
                 </td>
-                <td><span className="num">{c.puntoEquilibrioQqHa}</span></td>
+                <td data-label="Punto eq. (qq/ha)"><span className="num">{c.puntoEquilibrioQqHa}</span></td>
               </tr>
             ))
           )}

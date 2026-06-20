@@ -113,6 +113,14 @@ export const api = {
       return request<RespuestaMovimientos>(`/api/stock/movimientos${qs ? `?${qs}` : ''}`)
     },
     filtrosDisponibles: () => request<FiltrosDisponibles>('/api/stock/movimientos/filtros'),
+    editarMovimiento: (id: string, datos: { cantidad?: number; observaciones?: string | null; fechaLabor?: string | null }) =>
+      request<MovimientoDetalle>(`/api/stock/movimientos/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+    eliminarMovimiento: (id: string) =>
+      request<{ ok: boolean; mensaje: string }>(`/api/stock/movimientos/${id}`, { method: 'DELETE' }),
+    registrarEgreso: (datos: { insumoId: string; depositoId: string; loteId?: string; cantidad: number; observaciones?: string }) =>
+      request<{ ok: boolean; mensaje: string }>('/api/stock/egreso', { method: 'POST', body: JSON.stringify(datos) }),
+    registrarIngreso: (datos: { insumoId: string; depositoId: string; cantidad: number; precioUsd?: number }) =>
+      request<{ ok: boolean; mensaje: string }>('/api/stock/ingreso', { method: 'POST', body: JSON.stringify(datos) }),
   },
 
   // ── Usuarios (solo ADMIN) ─────────────────────────────────────
@@ -199,8 +207,9 @@ export interface RespuestaMovimientos {
 }
 
 export interface FiltrosDisponibles {
-  insumos: { id: string; nombre: string }[]
-  lotes:   { id: string; nombre: string }[]
+  insumos:   { id: string; nombre: string; unidad?: string }[]
+  lotes:     { id: string; nombre: string }[]
+  depositos: { id: string; nombre: string }[]
 }
 
 // ── Usuarios ────────────────────────────────────────────────────────

@@ -1,0 +1,24 @@
+{
+  "name": "SIGAV - Gestión Agropecuaria",
+  "short_name": "SIGAV",
+  "description": "Sistema Integrado de Gestión Agropecuaria por Voz",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#E8F0E5",
+  "theme_color": "#3B2A1A",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

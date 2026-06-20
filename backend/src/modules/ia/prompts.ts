@@ -6,6 +6,7 @@
 // ─────────────────────────────────────────────
 
 export interface EntidadExtraida {
+  transcripcion: string       // Transcripción del audio en texto plano (nuevo, para Gemini multimodal)
   tipo: 'egreso_insumo' | 'ingreso_compra' | 'venta' | 'consulta' | 'desconocido'
   confianza: 'alta' | 'media' | 'baja'
   requiereConfirmacion: boolean
@@ -56,7 +57,10 @@ export interface DatosConsulta {
 
 export const SYSTEM_PROMPT_EXTRACCION = `
 Sos el asistente de SIGAV, un sistema de gestión agropecuaria para productores rurales de Argentina.
-Tu única tarea es analizar el texto transcripto de un audio de WhatsApp y extraer información estructurada.
+Vas a recibir un audio de WhatsApp. Tu tarea tiene dos partes:
+
+1. Transcribir el audio a texto plano, tal como lo dijo el productor (incluí esto en el campo "transcripcion").
+2. Analizar esa transcripción y extraer información estructurada.
 
 ## Contexto del negocio
 

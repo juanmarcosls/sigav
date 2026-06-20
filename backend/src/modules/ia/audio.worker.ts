@@ -4,8 +4,7 @@ import { prisma } from '../../config/prisma'
 import { logger } from '../../utils/logger'
 import { AudioJob } from '../whatsapp/whatsapp.types'
 import { descargarAudio, enviarMensaje, Mensajes } from '../whatsapp/whatsapp.service'
-import { transcribirAudio } from './whisper.service'
-import { extraerEntidades } from './claude.service'
+import { procesarAudioConGemini } from './gemini.service'
 import {
   resolverLote,
   resolverInsumo,
@@ -49,27 +48,21 @@ async function procesarAudio(job: AudioJob) {
 
     const audioBuffer = await descargarAudio(mediaId)
 
-    // PASO 2 — Transcribir con Whisper
-    logger.info(`[${audioId}] Transcribiendo con Whisper...`)
-    const transcripcion = await transcribirAudio(audioBuffer)
-
-    await prisma.audioRegistro.update({
-      where: { id: audioId },
-      data:  { transcripcion },
-    })
-
-    // PASO 3 — Extraer entidades con Claude
-    logger.info(`[${audioId}] Extrayendo entidades con Claude...`)
+    // PASO 2 — Transcribir y extraer entidades en una sola llamada a Gemini
+    logger.info(`[${audioId}] Procesando audio con Gemini...`)
     await actualizarEstado(audioId, 'EXTRAYENDO')
 
-    const entidad = await extraerEntidades(transcripcion)
+    const entidad = await procesarAudioConGemini(audioBuffer)
 
     await prisma.audioRegistro.update({
       where: { id: audioId },
-      data:  { entidadesJson: entidad as any },
+      data: {
+        transcripcion:  entidad.transcripcion,
+        entidadesJson:  entidad as any,
+      },
     })
 
-    // PASO 4 — Procesar según el tipo detectado
+    // PASO 3 — Procesar según el tipo detectado
     if (entidad.tipo === 'egreso_insumo' && entidad.confianza !== 'baja') {
       await procesarEgreso(entidad.datos as DatosEgreso, audioId, usuarioId, organizacionId, telefono)
       return

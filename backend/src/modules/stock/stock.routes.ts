@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../../config/prisma'
 import { editarMovimiento, eliminarMovimiento } from './movimiento.service'
+import { CategoriaGasto } from '@prisma/client'
 
 export async function stockRoutes(app: FastifyInstance) {
   const auth = { onRequest: [app.authenticate] }
@@ -307,7 +308,9 @@ export async function stockRoutes(app: FastifyInstance) {
       const actualizado = await editarMovimiento(id, organizacionId, {
         cantidad:      body.data.cantidad,
         observaciones: body.data.observaciones,
-        fechaLabor:    body.data.fechaLabor ? new Date(body.data.fechaLabor) : body.data.fechaLabor,
+        fechaLabor:    body.data.fechaLabor
+          ? new Date(body.data.fechaLabor)
+          : (body.data.fechaLabor as null | undefined),
       })
       return reply.send(actualizado)
     } catch (error) {
@@ -332,8 +335,8 @@ export async function stockRoutes(app: FastifyInstance) {
 }
 
 // ── Helper compartido con audio.worker.ts ──────────────────────────
-function mapearCategoriaInsumo(categoriaInsumo: string): string {
-  const mapa: Record<string, string> = {
+function mapearCategoriaInsumo(categoriaInsumo: string): CategoriaGasto {
+  const mapa: Record<string, CategoriaGasto> = {
     'COMBUSTIBLE':              'COMBUSTIBLE',
     'AGROQUIMICO_HERBICIDA':    'PROTECCION_CULTIVO',
     'AGROQUIMICO_INSECTICIDA':  'PROTECCION_CULTIVO',

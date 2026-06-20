@@ -14,13 +14,14 @@ import {
 } from './resolver.service'
 import { DatosEgreso } from './prompts'
 import { obtenerCotizacionDolar } from '../cotizacion/cotizacion.service'
+import { CategoriaGasto } from '@prisma/client'
 
 export function iniciarWorker() {
   const worker = new Worker<AudioJob>(
     'audio-processing',
     async (job: Job<AudioJob>) => procesarAudio(job.data),
     {
-      connection:  redis,
+      connection:  redis as any, // Ver nota de tipos en audio.queue.ts
       concurrency: 3,   // Procesar hasta 3 audios en paralelo
     }
   )
@@ -239,8 +240,8 @@ async function actualizarEstado(audioId: string, estado: string) {
   })
 }
 
-function mapearCategoria(categoriaInsumo: string): string {
-  const mapa: Record<string, string> = {
+function mapearCategoria(categoriaInsumo: string): CategoriaGasto {
+  const mapa: Record<string, CategoriaGasto> = {
     'COMBUSTIBLE':              'COMBUSTIBLE',
     'AGROQUIMICO_HERBICIDA':    'PROTECCION_CULTIVO',
     'AGROQUIMICO_INSECTICIDA':  'PROTECCION_CULTIVO',

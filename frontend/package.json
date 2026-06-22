@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && npx vite build",
     "preview": "vite preview",
-    "start": "serve -s dist -l $PORT"
+    "start": "npx serve -s dist -l $PORT"
   },
   "dependencies": {
     "react": "^18.3.1",

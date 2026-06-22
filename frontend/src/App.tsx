@@ -1,5 +1,5 @@
 // frontend/src/App.tsx
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { useDashboard } from './hooks/useDashboard'
 import { api, getUsuarioActual } from './lib/api'
 import Login from './components/Login'
@@ -73,10 +73,6 @@ function Dashboard({
       setExportando(null)
     }
   }
-
-  const fecha = new Date().toLocaleDateString('es-AR', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-  })
 
   return (
     <div className="app">
@@ -197,7 +193,7 @@ function Dashboard({
               {pagina === 'stock'       && <VistaStock stock={stock} />}
               {pagina === 'movimientos' && <HistorialMovimientos />}
               {pagina === 'lotes'       && <VistaLotes costos={costos} />}
-              {pagina === 'costos'      && <VistaCostos costos={costos} dashboard={dashboard} />}
+              {pagina === 'costos'      && <VistaCostos costos={costos} />}
               {pagina === 'audios'      && <VistaAudios audios={dashboard.audiosRecientes} />}
               {pagina === 'usuarios'    && esAdmin && <GestionUsuarios />}
             </>
@@ -388,7 +384,7 @@ function VistaLotes({ costos }: { costos: any[] }) {
 }
 
 // ── Vista: Costos ─────────────────────────────────────────────────
-function VistaCostos({ costos, dashboard }: { costos: any[]; dashboard: any }) {
+function VistaCostos({ costos }: { costos: any[] }) {
   const totalUsd    = costos.reduce((s, c) => s + c.costoTotalUsd, 0)
   const lotesAlerta = costos.filter(c => c.alerta)
 

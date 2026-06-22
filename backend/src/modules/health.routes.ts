@@ -1,6 +1,6 @@
 import { FastifyInstance } from 'fastify'
-import { prisma } from '../../src/config/prisma'
-import { redis } from '../../src/config/redis'
+import { prisma } from '../config/prisma'
+import { redis } from '../config/redis'
 
 export async function healthRoutes(app: FastifyInstance) {
 

@@ -9,8 +9,7 @@
 | ORM | Prisma |
 | Base de datos | PostgreSQL |
 | Cache / Cola | Redis (BullMQ) |
-| IA — Voz a texto | OpenAI Whisper |
-| IA — Extracción | Claude API (Anthropic) |
+| IA — Voz + extracción | Google Gemini (multimodal, free tier) |
 | Frontend | React + Vite + Recharts |
 | Storage | Cloudflare R2 (audios, PDFs) |
 | Deploy MVP | Railway |
@@ -23,7 +22,7 @@ sigav/
 │   ├── src/
 │   │   ├── modules/
 │   │   │   ├── whatsapp/     # Webhook receptor + bot de respuesta
-│   │   │   ├── ia/           # Whisper + Claude extractor
+│   │   │   ├── ia/           # Gemini (transcribe + extrae en 1 llamada)
 │   │   │   ├── lotes/        # CRUD lotes y campos
 │   │   │   ├── stock/        # Motor de inventario
 │   │   │   └── costos/       # Motor de costos y reportes
@@ -70,8 +69,7 @@ npm run dev
 ```
 DATABASE_URL=postgresql://user:pass@localhost:5432/sigav
 REDIS_URL=redis://localhost:6379
-OPENAI_API_KEY=sk-...
-ANTHROPIC_API_KEY=sk-ant-...
+GEMINI_API_KEY=...
 WHATSAPP_TOKEN=...
 WHATSAPP_PHONE_NUMBER_ID=...
 WHATSAPP_VERIFY_TOKEN=sigav_webhook_secret

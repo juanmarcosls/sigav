@@ -114,18 +114,19 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     const mimeType = mediaRecorderRef.current?.mimeType ?? 'audio/webm'
     const blob     = new Blob(chunks, { type: mimeType })
 
-    try {
-      const token = localStorage.getItem('sigav_token')
-      const res   = await fetch('/api/audio/procesar', {
-        method: 'POST',
-        headers: {
-          'Content-Type':  mimeType,
-          'Authorization': `Bearer ${token}`,
-        },
-        body: blob,
-      })
+   try {
+  const token = localStorage.getItem('sigav_token')
+  const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+  const res = await fetch(`${BASE_URL}/api/audio/procesar`, {
+    method: 'POST',
+    headers: {
+      'Content-Type':  mimeType,
+      'Authorization': `Bearer ${token}`,
+    },
+    body: blob,
+  })
 
-      const data = await res.json()
+  const data = await res.json()
 
       if (!res.ok) {
         throw new Error(data.error ?? `Error ${res.status}`)

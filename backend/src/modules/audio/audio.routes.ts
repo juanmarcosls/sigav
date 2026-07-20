@@ -19,6 +19,11 @@ import { obtenerCotizacionDolar } from '../cotizacion/cotizacion.service'
 import { CategoriaGasto } from '@prisma/client'
 
 export async function audioRoutes(app: FastifyInstance) {
+  // Registrar parser para tipos de audio
+  app.addContentTypeParser(/^audio\//, { parseAs: 'buffer' }, function (_req, body, done) {
+    done(null, body)
+  })
+
   const auth = { onRequest: [app.authenticate] }
 
   // ── POST /api/audio/procesar ──────────────────────────────────

@@ -209,16 +209,20 @@ export async function audioRoutes(app: FastifyInstance) {
         audioId: audioRegistro.id,
       })
 
-    } catch (error) {
-      logger.error('Error procesando audio del navegador:', error)
-      await prisma.audioRegistro.update({
-        where: { id: audioRegistro.id },
-        data:  { estadoProceso: 'ERROR', errorMensaje: String(error) },
-      })
-      return reply.code(500).send({
-        error: 'No se pudo procesar el audio. Intentá de nuevo.',
-      })
-    }
+   } catch (error) {
+  logger.error('Error procesando audio del navegador:', error)
+  await prisma.audioRegistro.update({
+    where: { id: audioRegistro.id },
+    data:  { estadoProceso: 'ERROR', errorMensaje: String(error) },
+  })
+
+  // Detectar error de quota de Gemini específicamente
+  const esQuota = String(error).includes('429') || String(error).includes('quota')
+  
+  return reply.code(esQuota ? 429 : 500).send({
+    error: esQuota
+      ? 'El servicio de IA está temporalmente saturado. Esperá unos minutos e intentá de nuevo.'
+      : 'No se pudo procesar el audio. Intentá de nuevo.',
   })
 }
 

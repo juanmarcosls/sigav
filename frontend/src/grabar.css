@@ -1,0 +1,181 @@
+/* ── Agregar al final de index.css ───────────────────────────────
+   Estilos del grabador de audio flotante (FAB)
+   ──────────────────────────────────────────────────────────────── */
+
+/* Botón flotante */
+.fab-grabar {
+  position: fixed;
+  bottom: 28px;
+  right: 24px;
+  z-index: 150;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: var(--pasto);
+  color: white;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(45,90,39,.45);
+  transition: transform .15s, background .15s;
+}
+.fab-grabar:hover { background: var(--pasto-claro); transform: scale(1.08); }
+.fab-grabar:active { transform: scale(0.95); }
+
+/* En mobile, el FAB sube por encima de la bottom nav */
+@media (max-width: 640px) {
+  .fab-grabar { bottom: 80px; right: 16px; width: 54px; height: 54px; }
+}
+
+/* Modal del grabador */
+.grabar-card {
+  max-width: 360px;
+  text-align: center;
+  padding: 32px 24px;
+}
+
+.grabar-centro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.grabar-titulo {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--tierra);
+}
+
+.grabar-subtitulo {
+  font-size: 13px;
+  color: var(--polvo);
+  line-height: 1.5;
+  max-width: 280px;
+}
+
+/* Botón grande de grabar */
+.grabar-btn-grande {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  background: var(--pasto);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 100px;
+  height: 100px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  transition: background .15s, transform .15s;
+  margin: 8px 0;
+}
+.grabar-btn-grande:hover { background: var(--pasto-claro); transform: scale(1.05); }
+
+/* Animación de pulso al grabar */
+.grabar-pulso {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  margin: 8px 0;
+}
+.grabar-onda {
+  position: absolute;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: rgba(192,57,43,.2);
+  animation: onda 1.2s ease-out infinite;
+}
+@keyframes onda {
+  0%   { transform: scale(0.8); opacity: 1; }
+  100% { transform: scale(1.6); opacity: 0; }
+}
+
+.grabar-timer {
+  font-family: var(--font-data);
+  font-size: 28px;
+  color: var(--alerta);
+  font-weight: 500;
+}
+
+/* Botón de detener */
+.grabar-btn-detener {
+  background: var(--alerta-bg);
+  color: var(--alerta);
+  border: 1px solid var(--alerta);
+  border-radius: var(--radio);
+  padding: 10px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.grabar-btn-detener:hover { background: #fce8e7; }
+
+.grabar-cancelar {
+  background: none;
+  border: none;
+  color: var(--polvo);
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* Spinner de procesamiento */
+.grabar-spinner {
+  width: 48px;
+  height: 48px;
+  border: 4px solid var(--borde);
+  border-top-color: var(--pasto);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+  margin: 16px 0;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Resultado */
+.grabar-resultado {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+}
+
+.grabar-transcripcion {
+  font-size: 13px;
+  color: var(--polvo);
+  background: var(--cielo);
+  padding: 10px 12px;
+  border-radius: var(--radio);
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.grabar-label { font-size: 10px; text-transform: uppercase; letter-spacing: .5px; }
+
+.grabar-mensaje {
+  font-size: 14px;
+  padding: 12px;
+  border-radius: var(--radio);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+.grabar-ok         { background: #E8F5E9; color: var(--pasto); }
+.grabar-advertencia { background: var(--alerta-bg); color: #993C1D; }
+
+.grabar-aviso {
+  font-size: 12px;
+  color: #B8860B;
+  background: #FFF8E1;
+  padding: 6px 10px;
+  border-radius: 4px;
+}

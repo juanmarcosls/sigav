@@ -14,6 +14,7 @@ import { costosRoutes } from './modules/costos/costos.routes'
 import { reportesRoutes } from './modules/reportes/reportes.routes'
 import { usuariosRoutes } from './modules/usuarios/usuarios.routes'
 import { iniciarWorker } from './modules/ia/audio.worker'
+import { audioRoutes } from './modules/audio/audio.routes'
 
 async function buildServer() {
   const app = Fastify({
@@ -49,6 +50,7 @@ async function buildServer() {
   await app.register(costosRoutes, { prefix: '/api/costos' })
   await app.register(reportesRoutes, { prefix: '/api/reportes' })
   await app.register(usuariosRoutes, { prefix: '/api/usuarios' })
+  await app.register(audioRoutes, { prefix: '/api/audio' })
 
   // ── Manejador de errores global ───────────────────────────────
   app.setErrorHandler((error, _request, reply) => {
@@ -100,5 +102,7 @@ async function shutdown(signal: string) {
   await redis.quit()
   process.exit(0)
 }
+
+
 
 main()

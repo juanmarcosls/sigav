@@ -7,6 +7,7 @@ import HistorialMovimientos from './components/HistorialMovimientos'
 import GestionUsuarios from './components/GestionUsuarios'
 import { GraficoEstructuraCostos, GraficoEvolucionCostos, GraficoCostoPorLote } from './components/Graficos'
 import './index.css'
+import GrabadorAudio from './components/GrabadorAudio'
 
 // ── Iconos SVG inline simples ─────────────────────────────────────
 const Icon = {
@@ -199,6 +200,7 @@ function Dashboard({
             </>
           )}
         </div>
+        <GrabadorAudio onRegistrado={recargar} />
       </main>
     </div>
   )

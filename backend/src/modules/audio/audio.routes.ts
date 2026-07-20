@@ -236,4 +236,4 @@ function mapearCategoria(categoriaInsumo: string): CategoriaGasto {
     'SEMILLA':                 'SEMILLA',
   }
   return mapa[categoriaInsumo] ?? 'OTRO'
-}
+}})}

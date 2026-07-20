@@ -13,7 +13,7 @@ import { SYSTEM_PROMPT_EXTRACCION, EntidadExtraida } from './prompts'
 const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY)
 
 // gemini-2.0-flash-exp soporta audio nativo y tiene el free tier más generoso
-const MODEL = 'gemini-2.0-flash'
+const MODEL = 'gemini-2.0-flash-lite'
 
 export async function procesarAudioConGemini(
   audioBuffer: Buffer,

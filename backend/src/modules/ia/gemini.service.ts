@@ -47,7 +47,8 @@ export async function extraerEntidadesDeTexto(transcripcion: string): Promise<En
     entidad.transcripcion = transcripcion
   }
 
-  logger.info(`Groq extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
+  // logger.info(`Groq extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
+  logger.info(`Groq JSON completo: ${JSON.stringify(entidad)}`)
   return entidad
 }
 

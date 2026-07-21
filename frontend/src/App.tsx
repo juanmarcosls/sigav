@@ -5,11 +5,11 @@ import { api, getUsuarioActual } from './lib/api'
 import Login from './components/Login'
 import HistorialMovimientos from './components/HistorialMovimientos'
 import GestionUsuarios from './components/GestionUsuarios'
+import Ayuda from './components/Ayuda'
 import { GraficoEstructuraCostos, GraficoEvolucionCostos, GraficoCostoPorLote } from './components/Graficos'
 import './index.css'
 import GrabadorAudio from './components/GrabadorAudio'
 
-// ── Iconos SVG inline simples ─────────────────────────────────────
 const Icon = {
   home:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
   stock:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>,
@@ -22,14 +22,13 @@ const Icon = {
   excel:   () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="19"/><line x1="16" y1="13" x2="8" y2="19"/></svg>,
   historial: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>,
   usuarios: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>,
+  ayuda:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
 }
 
-type Pagina = 'dashboard' | 'stock' | 'movimientos' | 'lotes' | 'costos' | 'audios' | 'usuarios'
+type Pagina = 'dashboard' | 'stock' | 'movimientos' | 'lotes' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
-
-  // ── Autenticación ────────────────────────────────────────────
   const [autenticado, setAutenticado] = useState<boolean>(
     () => !!localStorage.getItem('sigav_token')
   )
@@ -39,7 +38,6 @@ export default function App() {
     setAutenticado(false)
   }
 
-  // Si no hay token, mostrar pantalla de login y no renderizar el resto
   if (!autenticado) {
     return <Login onLoginExitoso={() => setAutenticado(true)} />
   }
@@ -47,7 +45,6 @@ export default function App() {
   return <Dashboard pagina={pagina} setPagina={setPagina} onLogout={handleLogout} />
 }
 
-// ── Componente del dashboard (lo que ya existía) ──────────────────
 function Dashboard({
   pagina,
   setPagina,
@@ -77,7 +74,6 @@ function Dashboard({
 
   return (
     <div className="app">
-      {/* ── Sidebar ───────────────────────────────────────── */}
       <aside className="sidebar">
         <div className="sidebar-logo">
           <h1>SIGAV</h1>
@@ -86,12 +82,13 @@ function Dashboard({
 
         <nav className="sidebar-nav">
           {[
-            { id: 'dashboard',    label: 'Inicio',       Icon: Icon.home       },
-            { id: 'lotes',        label: 'Lotes',        Icon: Icon.lotes      },
-            { id: 'stock',        label: 'Stock',        Icon: Icon.stock      },
-            { id: 'movimientos',  label: 'Movimientos',  Icon: Icon.historial  },
-            { id: 'costos',       label: 'Costos',       Icon: Icon.costos     },
-            { id: 'audios',       label: 'Audios IA',    Icon: Icon.audio      },
+            { id: 'dashboard',   label: 'Inicio',       Icon: Icon.home      },
+            { id: 'lotes',       label: 'Lotes',        Icon: Icon.lotes     },
+            { id: 'stock',       label: 'Stock',        Icon: Icon.stock     },
+            { id: 'movimientos', label: 'Movimientos',  Icon: Icon.historial },
+            { id: 'costos',      label: 'Costos',       Icon: Icon.costos    },
+            { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio     },
+            { id: 'ayuda',       label: 'Ayuda',        Icon: Icon.ayuda     },
             ...(esAdmin ? [{ id: 'usuarios', label: 'Usuarios', Icon: Icon.usuarios }] : []),
           ].map(({ id, label, Icon: Ic }) => (
             <div
@@ -119,11 +116,10 @@ function Dashboard({
         </div>
       </aside>
 
-      {/* ── Main ──────────────────────────────────────────── */}
       <main className="main">
         <header className="topbar">
           <span className="topbar-title">
-            {{ dashboard: 'Panel de control', lotes: 'Lotes', stock: 'Inventario', movimientos: 'Historial de movimientos', costos: 'Costos', audios: 'Audios procesados', usuarios: 'Gestión de usuarios' }[pagina]}
+            {{ dashboard: 'Panel de control', lotes: 'Lotes', stock: 'Inventario', movimientos: 'Historial de movimientos', costos: 'Costos', audios: 'Audios procesados', usuarios: 'Gestión de usuarios', ayuda: 'Ayuda y ejemplos' }[pagina]}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             {ultimaActualizacion && (
@@ -143,42 +139,25 @@ function Dashboard({
               >
                 <Icon.pdf /> <span className="btn-exportar-texto">{exportando ? `Generando ${exportando.toUpperCase()}...` : 'Exportar'}</span>
               </button>
-
               {menuAbierto && (
                 <>
-                  <div
-                    onClick={() => setMenuAbierto(false)}
-                    style={{ position: 'fixed', inset: 0, zIndex: 60 }}
-                  />
+                  <div onClick={() => setMenuAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
                   <div style={{
                     position: 'absolute', top: '110%', right: 0, zIndex: 61,
                     background: 'var(--blanco)', border: '1px solid var(--borde)', borderRadius: 6,
                     boxShadow: 'var(--sombra)', minWidth: 160, maxWidth: '90vw', overflow: 'hidden',
                   }}>
-                    <div
-                      onClick={() => handleExportar('pdf')}
-                      style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                    >
+                    <div onClick={() => handleExportar('pdf')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
                       <Icon.pdf /> Reporte en PDF
                     </div>
-                    <div
-                      onClick={() => handleExportar('excel')}
-                      style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--borde)' }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}
-                    >
+                    <div onClick={() => handleExportar('excel')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--borde)' }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
                       <Icon.excel /> Reporte en Excel
                     </div>
                   </div>
                 </>
               )}
             </div>
-            <button
-              onClick={recargar}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--polvo)', display: 'flex', alignItems: 'center', gap: 4 }}
-            >
+            <button onClick={recargar} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--polvo)', display: 'flex', alignItems: 'center', gap: 4 }}>
               <Icon.refresh /> <span className="btn-exportar-texto" style={{ fontSize: 12 }}>Actualizar</span>
             </button>
           </div>
@@ -187,6 +166,8 @@ function Dashboard({
         <div className="contenido">
           {cargando && !dashboard && <div className="loading">Cargando datos...</div>}
           {error    && <div className="loading" style={{ color: 'var(--alerta)' }}>Error: {error}</div>}
+
+          {pagina === 'ayuda' && <Ayuda />}
 
           {!cargando && dashboard && (
             <>
@@ -206,7 +187,6 @@ function Dashboard({
   )
 }
 
-// ── Vista: Dashboard ──────────────────────────────────────────────
 function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }) {
   const totalHectareas = costos.reduce((s, c) => s + c.hectareas, 0)
   const totalCostoUsd  = costos.reduce((s, c) => s + c.costoTotalUsd, 0)
@@ -217,7 +197,6 @@ function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }
 
   return (
     <>
-      {/* KPIs */}
       <div className="grid-kpi">
         <div className="card">
           <div className="kpi-icono kpi-verde"><Icon.lotes /></div>
@@ -243,14 +222,12 @@ function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }
         </div>
       </div>
 
-      {/* Evolución de costos */}
       <div className="card" style={{ marginBottom: 20 }}>
         <div className="card-titulo">Evolución de costos acumulados (12 semanas)</div>
         <GraficoEvolucionCostos semanas={12} />
       </div>
 
       <div className="grid-3">
-        {/* Alertas de stock */}
         <div className="card">
           <div className="card-titulo">Alertas de stock</div>
           {dashboard.alertasStock.length === 0 ? (
@@ -260,19 +237,13 @@ function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }
               <div className="alerta-item" key={i}>
                 <span>{a.insumo}</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span style={{ fontFamily: 'var(--font-data)', fontSize: 13 }}>
-                    {a.cantidad} {a.unidad.toLowerCase()}
-                  </span>
-                  <span className={`badge badge-${a.severidad === 'critico' ? 'critico' : 'bajo'}`}>
-                    {a.severidad}
-                  </span>
+                  <span style={{ fontFamily: 'var(--font-data)', fontSize: 13 }}>{a.cantidad} {a.unidad.toLowerCase()}</span>
+                  <span className={`badge badge-${a.severidad === 'critico' ? 'critico' : 'bajo'}`}>{a.severidad}</span>
                 </div>
               </div>
             ))
           )}
         </div>
-
-        {/* Actividad reciente */}
         <div className="card">
           <div className="card-titulo">Actividad reciente</div>
           {dashboard.audiosRecientes.length === 0 ? (
@@ -283,10 +254,7 @@ function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }
                 <div className={`actividad-dot ${a.estadoProceso === 'ERROR' ? 'error' : a.estadoProceso === 'PENDIENTE' ? 'pendiente' : ''}`} />
                 <div>
                   <div className="actividad-texto">
-                    {a.transcripcion
-                      ? a.transcripcion.substring(0, 80) + (a.transcripcion.length > 80 ? '...' : '')
-                      : <em style={{ color: 'var(--polvo)' }}>Sin transcripción</em>
-                    }
+                    {a.transcripcion ? a.transcripcion.substring(0, 80) + (a.transcripcion.length > 80 ? '...' : '') : <em style={{ color: 'var(--polvo)' }}>Sin transcripción</em>}
                   </div>
                   <div className="actividad-hora">
                     {new Date(a.creadoEn).toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
@@ -303,24 +271,15 @@ function VistaDashboard({ dashboard, costos }: { dashboard: any; costos: any[] }
   )
 }
 
-// ── Vista: Stock ──────────────────────────────────────────────────
 function VistaStock({ stock }: { stock: any[] }) {
   const categorias = [...new Set(stock.map(s => s.categoria))]
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {categorias.map(cat => (
         <div className="card" key={cat}>
           <div className="card-titulo">{cat.replace(/_/g, ' ')}</div>
           <table className="tabla tabla-responsive">
-            <thead>
-              <tr>
-                <th>Insumo</th>
-                <th>Total</th>
-                <th>Unidad</th>
-                <th>Depósito</th>
-              </tr>
-            </thead>
+            <thead><tr><th>Insumo</th><th>Total</th><th>Unidad</th><th>Depósito</th></tr></thead>
             <tbody>
               {stock.filter(s => s.categoria === cat).map(s => (
                 <tr key={s.insumoId}>
@@ -338,23 +297,12 @@ function VistaStock({ stock }: { stock: any[] }) {
   )
 }
 
-// ── Vista: Lotes ──────────────────────────────────────────────────
 function VistaLotes({ costos }: { costos: any[] }) {
   return (
     <div className="card">
       <div className="card-titulo">Lotes en campaña activa</div>
       <table className="tabla tabla-responsive">
-        <thead>
-          <tr>
-            <th>Lote</th>
-            <th>Campaña</th>
-            <th>Hectáreas</th>
-            <th>Costo / ha</th>
-            <th>Presupuesto</th>
-            <th>Desvío</th>
-            <th>Punto eq. (qq/ha)</th>
-          </tr>
-        </thead>
+        <thead><tr><th>Lote</th><th>Campaña</th><th>Hectáreas</th><th>Costo / ha</th><th>Presupuesto</th><th>Desvío</th><th>Punto eq. (qq/ha)</th></tr></thead>
         <tbody>
           {costos.length === 0 ? (
             <tr><td colSpan={7} className="vacio">Sin campañas activas</td></tr>
@@ -365,16 +313,8 @@ function VistaLotes({ costos }: { costos: any[] }) {
                 <td data-label="Campaña" style={{ fontSize: 13, color: 'var(--polvo)' }}>{c.campana}</td>
                 <td data-label="Hectáreas"><span className="num">{c.hectareas}</span></td>
                 <td data-label="Costo/ha"><span className="num">USD {c.costoUsdHa}</span></td>
-                <td data-label="Presupuesto"><span className="num" style={{ color: 'var(--polvo)' }}>
-                  {c.presupuestoHa ? `USD ${c.presupuestoHa}` : '—'}
-                </span></td>
-                <td data-label="Desvío">
-                  {c.desvioUsdHa !== null ? (
-                    <span className={`num ${c.desvioUsdHa > 0 ? 'desvio-pos' : 'desvio-neg'}`}>
-                      {c.desvioUsdHa > 0 ? '+' : ''}{c.desvioUsdHa}
-                    </span>
-                  ) : '—'}
-                </td>
+                <td data-label="Presupuesto"><span className="num" style={{ color: 'var(--polvo)' }}>{c.presupuestoHa ? `USD ${c.presupuestoHa}` : '—'}</span></td>
+                <td data-label="Desvío">{c.desvioUsdHa !== null ? <span className={`num ${c.desvioUsdHa > 0 ? 'desvio-pos' : 'desvio-neg'}`}>{c.desvioUsdHa > 0 ? '+' : ''}{c.desvioUsdHa}</span> : '—'}</td>
                 <td data-label="Punto eq. (qq/ha)"><span className="num">{c.puntoEquilibrioQqHa}</span></td>
               </tr>
             ))
@@ -385,75 +325,58 @@ function VistaLotes({ costos }: { costos: any[] }) {
   )
 }
 
-// ── Vista: Costos ─────────────────────────────────────────────────
 function VistaCostos({ costos }: { costos: any[] }) {
   const totalUsd    = costos.reduce((s, c) => s + c.costoTotalUsd, 0)
   const lotesAlerta = costos.filter(c => c.alerta)
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {lotesAlerta.length > 0 && (
         <div className="card" style={{ borderLeft: '3px solid var(--alerta)', background: 'var(--alerta-bg)' }}>
-          <div className="card-titulo" style={{ color: 'var(--alerta)' }}>
-            <Icon.alerta /> Lotes sobre presupuesto
-          </div>
+          <div className="card-titulo" style={{ color: 'var(--alerta)' }}><Icon.alerta /> Lotes sobre presupuesto</div>
           {lotesAlerta.map((c, i) => (
             <div className="alerta-item" key={i}>
               <span style={{ fontWeight: 500 }}>{c.lote}</span>
-              <span style={{ color: 'var(--alerta)', fontFamily: 'var(--font-data)', fontSize: 13 }}>
-                +USD {c.desvioUsdHa}/ha sobre presupuesto
-              </span>
+              <span style={{ color: 'var(--alerta)', fontFamily: 'var(--font-data)', fontSize: 13 }}>+USD {c.desvioUsdHa}/ha sobre presupuesto</span>
             </div>
           ))}
         </div>
       )}
-
       <div className="grid-2">
         <div className="card">
           <div className="card-titulo">Inversión total acumulada</div>
-          <div className="kpi-valor" style={{ fontSize: 40 }}>
-            USD {Math.round(totalUsd).toLocaleString('es-AR')}
-          </div>
+          <div className="kpi-valor" style={{ fontSize: 40 }}>USD {Math.round(totalUsd).toLocaleString('es-AR')}</div>
           <div className="kpi-unidad">en todas las campañas activas</div>
         </div>
-
         <div className="card">
           <div className="card-titulo">Estructura de costos</div>
           <GraficoEstructuraCostos />
         </div>
       </div>
-
       <div className="card">
         <div className="card-titulo">Costo real vs presupuesto por lote (USD/ha)</div>
         <GraficoCostoPorLote costos={costos} />
       </div>
-
       <VistaLotes costos={costos} />
     </div>
   )
 }
 
-// ── Vista: Audios ─────────────────────────────────────────────────
 function VistaAudios({ audios }: { audios: any[] }) {
   return (
     <div className="card">
       <div className="card-titulo">Últimos audios procesados por IA</div>
       {audios.length === 0 ? (
-        <div className="vacio">No hay audios registrados aún. Enviá un audio por WhatsApp para empezar.</div>
+        <div className="vacio">No hay audios registrados aún. Usá el micrófono verde para grabar.</div>
       ) : (
         audios.map((a) => (
           <div className="actividad-item" key={a.id}>
             <div className={`actividad-dot ${a.estadoProceso === 'ERROR' ? 'error' : a.estadoProceso !== 'COMPLETADO' ? 'pendiente' : ''}`} />
             <div style={{ flex: 1 }}>
-              <div className="actividad-texto">
-                {a.transcripcion ?? <em style={{ color: 'var(--polvo)' }}>Sin transcripción disponible</em>}
-              </div>
+              <div className="actividad-texto">{a.transcripcion ?? <em style={{ color: 'var(--polvo)' }}>Sin transcripción disponible</em>}</div>
               <div className="actividad-hora" style={{ display: 'flex', gap: 12, marginTop: 4 }}>
                 <span>{new Date(a.creadoEn).toLocaleString('es-AR')}</span>
                 <span className={`estado estado-${a.estadoProceso}`}>{a.estadoProceso.toLowerCase()}</span>
-                {a.procesadoEn && (
-                  <span>procesado en {Math.round((new Date(a.procesadoEn).getTime() - new Date(a.creadoEn).getTime()) / 1000)}s</span>
-                )}
+                {a.procesadoEn && <span>procesado en {Math.round((new Date(a.procesadoEn).getTime() - new Date(a.creadoEn).getTime()) / 1000)}s</span>}
               </div>
             </div>
           </div>

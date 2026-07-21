@@ -114,19 +114,18 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     const mimeType = mediaRecorderRef.current?.mimeType ?? 'audio/webm'
     const blob     = new Blob(chunks, { type: mimeType })
 
-   try {
-  const token = localStorage.getItem('sigav_token')
-  const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
-  const res = await fetch(`${BASE_URL}/api/audio/procesar`, {
-    method: 'POST',
-    headers: {
-      'Content-Type':  mimeType,
-      'Authorization': `Bearer ${token}`,
-    },
-    body: blob,
-  })
+    try {
+      const token = localStorage.getItem('sigav_token')
+      const res   = await fetch('/api/audio/procesar', {
+        method: 'POST',
+        headers: {
+          'Content-Type':  mimeType,
+          'Authorization': `Bearer ${token}`,
+        },
+        body: blob,
+      })
 
-  const data = await res.json()
+      const data = await res.json()
 
       if (!res.ok) {
         throw new Error(data.error ?? `Error ${res.status}`)
@@ -174,16 +173,50 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
         <div className="modal-overlay" onClick={() => { if (estado !== 'grabando' && estado !== 'procesando') setAbierto(false) }}>
           <div className="modal-card grabar-card" onClick={e => e.stopPropagation()}>
 
-            {/* Idle — invitación a grabar */}
+            {/* Idle — ejemplos + botón de grabar */}
             {estado === 'idle' && (
-              <div className="grabar-centro">
-                <div className="grabar-titulo">Registrar por voz</div>
-                <p className="grabar-subtitulo">
-                  Tocá el botón y decí lo que hiciste en el campo.<br/>
-                  Por ejemplo: <em>"Tiramos 300 litros de gasoil en El Tala"</em>
-                </p>
-                <button className="grabar-btn-grande" onClick={iniciarGrabacion}>
-                  <svg width="36" height="36" viewBox="0 0 24 24" fill="currentColor">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div className="grabar-titulo" style={{ textAlign: 'center' }}>🎙️ Registrar por voz</div>
+
+                {/* Tips de cómo hablar */}
+                <div style={{ background: '#E8F5E9', borderRadius: 8, padding: '10px 14px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--pasto)', marginBottom: 6 }}>✅ Decí claramente</div>
+                  <div style={{ fontSize: 13, color: '#1A1A1A', lineHeight: 1.7 }}>
+                    • <strong>Qué</strong> hiciste (tiramos, aplicamos, cargamos)<br/>
+                    • <strong>Cuánto</strong> (litros, kilos, bolsas)<br/>
+                    • <strong>Qué insumo</strong> (gasoil, glifosato, urea...)<br/>
+                    • <strong>En qué lote</strong> (El Tala, La Paloma...)
+                  </div>
+                </div>
+
+                {/* Ejemplos de frases */}
+                <div>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--polvo)', marginBottom: 8 }}>Ejemplos de frases</div>
+                  {[
+                    { emoji: '⛽', frase: '"Tiramos 500 litros de gasoil en El Tala"' },
+                    { emoji: '🌿', frase: '"Aplicamos 2 litros por hectárea de glifosato en las 80 has de La Paloma"' },
+                    { emoji: '🌾', frase: '"Le pusimos 150 kilos de urea por hectárea en Lote Norte"' },
+                    { emoji: '📦', frase: '"Entraron 200 litros de glifosato al galpón"' },
+                  ].map((ej, i) => (
+                    <div key={i} style={{
+                      background: 'var(--cielo)', borderRadius: 6, padding: '8px 12px',
+                      marginBottom: 6, fontSize: 13, color: 'var(--surco)', lineHeight: 1.4,
+                    }}>
+                      {ej.emoji} <em>{ej.frase}</em>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Lo que NO hay que decir */}
+                <div style={{ background: '#FFF8E1', borderRadius: 8, padding: '10px 14px' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: '#B8860B', marginBottom: 4 }}>⚠️ Evitá</div>
+                  <div style={{ fontSize: 12, color: '#5D4E00', lineHeight: 1.6 }}>
+                    Mensajes muy cortos ("gasoil en el tala"), sin cantidad ni insumo claro, o mucho ruido de fondo.
+                  </div>
+                </div>
+
+                <button className="grabar-btn-grande" onClick={iniciarGrabacion} style={{ width: '100%', borderRadius: 12, height: 64, fontSize: 15 }}>
+                  <svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
                     <path fill="none" stroke="currentColor" strokeWidth="2" d="M19 10v2a7 7 0 01-14 0v-2M12 19v4M8 23h8"/>
                   </svg>

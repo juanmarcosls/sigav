@@ -26,8 +26,14 @@ export async function authRoutes(app: FastifyInstance) {
     })
 
     if (!usuario || !usuario.activo) {
-      return reply.code(401).send({ error: 'Credenciales inválidas' })
-    }
+  return reply.code(401).send({ error: 'Credenciales inválidas' })
+}
+
+// Si el usuario tiene PIN configurado, verificarlo
+// Si no tiene PIN (usuarios creados por admin sin PIN), cualquier PIN funciona
+if ((usuario as any).pin && (usuario as any).pin !== pin) {
+  return reply.code(401).send({ error: 'PIN incorrecto' })
+}
 
     // TODO: en producción comparar pin hasheado con bcrypt
     // Por ahora cualquier PIN de 6 dígitos funciona para el MVP

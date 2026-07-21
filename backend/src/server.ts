@@ -15,6 +15,7 @@ import { reportesRoutes } from './modules/reportes/reportes.routes'
 import { usuariosRoutes } from './modules/usuarios/usuarios.routes'
 import { iniciarWorker } from './modules/ia/audio.worker'
 import { audioRoutes } from './modules/audio/audio.routes'
+import { registroRoutes } from './modules/auth/registro.routes'
 
 async function buildServer() {
   const app = Fastify({
@@ -51,6 +52,7 @@ async function buildServer() {
   await app.register(reportesRoutes, { prefix: '/api/reportes' })
   await app.register(usuariosRoutes, { prefix: '/api/usuarios' })
   await app.register(audioRoutes, { prefix: '/api/audio' })
+  await app.register(registroRoutes, { prefix: '/api/auth' })
 
   // ── Manejador de errores global ───────────────────────────────
   app.setErrorHandler((error, _request, reply) => {

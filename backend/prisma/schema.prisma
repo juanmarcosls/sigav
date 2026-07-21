@@ -41,6 +41,7 @@ model Usuario {
   id             String       @id @default(cuid())
   nombre         String
   telefono       String       @unique  // Número WhatsApp (ej: 5493516XXXXXXX)
+  pin            String?   // PIN de 6 dígitos para login desde la app
   email          String?      @unique
   rol            Rol          @default(OPERARIO)
   organizacionId String

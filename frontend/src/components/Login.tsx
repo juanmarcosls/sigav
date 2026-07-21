@@ -1,89 +1,277 @@
 // frontend/src/components/Login.tsx
-import { useState, FormEvent } from 'react'
+//
+// Flujo de 3 pasos:
+// 1. Ingresás el teléfono → verificamos si existe
+// 2a. Si existe → pedimos el PIN → login
+// 2b. Si no existe → pedimos nombre + PIN nuevo → registro automático
+
+import { useState, FormEvent, useRef, useEffect } from 'react'
 import { api } from '../lib/api'
 
-interface LoginProps {
-  onLoginExitoso: () => void
-}
+type Paso = 'telefono' | 'pin-login' | 'registro'
 
-export default function Login({ onLoginExitoso }: LoginProps) {
-  const [telefono, setTelefono] = useState('')
-  const [pin, setPin]           = useState('')
-  const [cargando, setCargando] = useState(false)
-  const [error, setError]       = useState<string | null>(null)
+export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }) {
+  const [paso, setPaso]           = useState<Paso>('telefono')
+  const [telefono, setTelefono]   = useState('')
+  const [nombre, setNombre]       = useState('')
+  const [pin, setPin]             = useState(['', '', '', '', '', ''])
+  const [cargando, setCargando]   = useState(false)
+  const [error, setError]         = useState<string | null>(null)
+  const [nombreExistente, setNombreExistente] = useState('')
 
-  async function handleSubmit(e: FormEvent) {
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([])
+
+  useEffect(() => {
+    // Foco automático en el primer input de PIN al cambiar de paso
+    if (paso !== 'telefono') {
+      setTimeout(() => inputRefs.current[0]?.focus(), 100)
+    }
+  }, [paso])
+
+  const pinCompleto = pin.join('')
+
+  function handlePinChange(index: number, value: string) {
+    if (!/^\d*$/.test(value)) return // Solo números
+    const nuevoPIN = [...pin]
+    nuevoPIN[index] = value.slice(-1)
+    setPin(nuevoPIN)
+    if (value && index < 5) {
+      inputRefs.current[index + 1]?.focus()
+    }
+  }
+
+  function handlePinKeyDown(index: number, e: React.KeyboardEvent) {
+    if (e.key === 'Backspace' && !pin[index] && index > 0) {
+      inputRefs.current[index - 1]?.focus()
+    }
+  }
+
+  async function handleTelefono(e: FormEvent) {
     e.preventDefault()
     setError(null)
-
-    // Validaciones simples antes de llamar a la API
-    if (telefono.trim().length < 10) {
-      setError('Ingresá el número completo con código de país (ej: 5493516000000)')
+    const tel = telefono.replace(/[^0-9]/g, '')
+    if (tel.length < 10) {
+      setError('Ingresá tu número completo con código de país (ej: 5493516000000)')
       return
     }
-    if (pin.length !== 6) {
-      setError('El PIN debe tener 6 dígitos')
-      return
-    }
-
     setCargando(true)
     try {
-      const { token } = await api.auth.login(telefono.trim(), pin)
-      localStorage.setItem('sigav_token', token)
+      const res = await api.auth.existeTelefono(tel)
+      if (!res.existe) {
+        setPaso('registro')
+      } else if (!res.activo) {
+        setError(res.mensaje ?? 'Tu cuenta está desactivada. Contactá al administrador.')
+      } else {
+        setNombreExistente(res.nombre ?? '')
+        setPaso('pin-login')
+      }
+    } catch {
+      setError('No se pudo verificar el número. Verificá tu conexión.')
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault()
+    if (pinCompleto.length < 6) return
+    setError(null)
+    setCargando(true)
+    try {
+      const res = await api.auth.login(telefono.replace(/[^0-9]/g, ''), pinCompleto)
+      localStorage.setItem('sigav_token', res.token)
       onLoginExitoso()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo iniciar sesión')
+    } catch {
+      setError('PIN incorrecto. Verificá e intentá de nuevo.')
+      setPin(['', '', '', '', '', ''])
+      setTimeout(() => inputRefs.current[0]?.focus(), 50)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function handleRegistro(e: FormEvent) {
+    e.preventDefault()
+    if (!nombre.trim() || pinCompleto.length < 6) return
+    setError(null)
+    setCargando(true)
+    try {
+      const res = await api.auth.registro({
+        telefono: telefono.replace(/[^0-9]/g, ''),
+        nombre:   nombre.trim(),
+        pin:      pinCompleto,
+      })
+      localStorage.setItem('sigav_token', res.token)
+      onLoginExitoso()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo completar el registro.')
     } finally {
       setCargando(false)
     }
   }
 
   return (
-    <div className="login-page">
+    <div className="login-bg">
       <div className="login-card">
-        <div className="login-logo">
-          <h1>SIGAV</h1>
-          <span>Gestión agropecuaria por voz</span>
+
+        {/* Logo */}
+        <div style={{ textAlign: 'center', marginBottom: 28 }}>
+          <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 800, color: 'var(--tierra)', letterSpacing: -1 }}>
+            SIGAV
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--polvo)', letterSpacing: 2, textTransform: 'uppercase', marginTop: 2 }}>
+            Gestión Agropecuaria
+          </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="login-form">
-          <label className="login-label">
-            Teléfono (WhatsApp)
-            <input
-              type="tel"
-              className="login-input"
-              placeholder="5493516000000"
-              value={telefono}
-              onChange={(e) => setTelefono(e.target.value.replace(/[^0-9]/g, ''))}
-              autoFocus
-              disabled={cargando}
-            />
-          </label>
+        {/* ── Paso 1: Teléfono ───────────────────────────── */}
+        {paso === 'telefono' && (
+          <form onSubmit={handleTelefono} className="login-form">
+            <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 6, textAlign: 'center' }}>
+              Ingresá tu número de celular
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--polvo)', textAlign: 'center', marginBottom: 20 }}>
+              Con código de país y área, sin el 0 ni el 15
+            </div>
 
-          <label className="login-label">
-            PIN (6 dígitos)
-            <input
-              type="password"
-              inputMode="numeric"
-              maxLength={6}
-              className="login-input"
-              placeholder="••••••"
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/[^0-9]/g, ''))}
-              disabled={cargando}
-            />
-          </label>
+            <label className="login-label">
+              Número de WhatsApp
+              <input
+                type="tel"
+                className="login-input"
+                placeholder="5493516000000"
+                value={telefono}
+                onChange={(e) => setTelefono(e.target.value.replace(/[^0-9]/g, ''))}
+                disabled={cargando}
+                autoFocus
+                inputMode="numeric"
+              />
+            </label>
 
-          {error && <div className="login-error">{error}</div>}
+            <div style={{ fontSize: 11, color: 'var(--polvo)', marginTop: -8, marginBottom: 16 }}>
+              Ejemplo: si tu celular es 0351 5-555555 → escribí 5493515555555
+            </div>
 
-          <button type="submit" className="login-btn" disabled={cargando}>
-            {cargando ? 'Ingresando...' : 'Ingresar'}
-          </button>
-        </form>
+            {error && <div className="login-error">{error}</div>}
 
-        <p className="login-ayuda">
-          Usá el mismo número de WhatsApp registrado en el sistema.
-        </p>
+            <button type="submit" className="login-btn" disabled={cargando || telefono.length < 10}>
+              {cargando ? 'Verificando...' : 'Continuar →'}
+            </button>
+          </form>
+        )}
+
+        {/* ── Paso 2a: PIN de login ──────────────────────── */}
+        {paso === 'pin-login' && (
+          <form onSubmit={handleLogin} className="login-form">
+            <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 4, textAlign: 'center' }}>
+              Hola, {nombreExistente} 👋
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--polvo)', textAlign: 'center', marginBottom: 24 }}>
+              Ingresá tu PIN de 6 dígitos
+            </div>
+
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginBottom: 20 }}>
+              {pin.map((d, i) => (
+                <input
+                  key={i}
+                  ref={(el) => { inputRefs.current[i] = el }}
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={1}
+                  value={d}
+                  onChange={(e) => handlePinChange(i, e.target.value)}
+                  onKeyDown={(e) => handlePinKeyDown(i, e)}
+                  disabled={cargando}
+                  style={{
+                    width: 44, height: 54, textAlign: 'center', fontSize: 22, fontWeight: 700,
+                    border: '2px solid var(--borde)', borderRadius: 8, fontFamily: 'var(--font-data)',
+                    background: d ? 'var(--cielo)' : 'var(--blanco)',
+                    borderColor: d ? 'var(--pasto)' : 'var(--borde)',
+                    outline: 'none', color: 'var(--tierra)',
+                  }}
+                />
+              ))}
+            </div>
+
+            {error && <div className="login-error">{error}</div>}
+
+            <button type="submit" className="login-btn" disabled={cargando || pinCompleto.length < 6}>
+              {cargando ? 'Ingresando...' : 'Ingresar'}
+            </button>
+
+            <button type="button" className="grabar-cancelar" style={{ marginTop: 12, display: 'block', width: '100%' }} onClick={() => { setPaso('telefono'); setPin(['','','','','','']); setError(null) }}>
+              ← Cambiar número
+            </button>
+          </form>
+        )}
+
+        {/* ── Paso 2b: Registro nuevo ────────────────────── */}
+        {paso === 'registro' && (
+          <form onSubmit={handleRegistro} className="login-form">
+            <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 4, textAlign: 'center' }}>
+              ¡Bienvenido! 🌾
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--polvo)', textAlign: 'center', marginBottom: 20 }}>
+              Primera vez en el sistema. Completá tus datos para registrarte.
+            </div>
+
+            <label className="login-label">
+              Tu nombre
+              <input
+                type="text"
+                className="login-input"
+                placeholder="Ej: Juan Marcos"
+                value={nombre}
+                onChange={(e) => setNombre(e.target.value)}
+                disabled={cargando}
+                autoFocus
+              />
+            </label>
+
+            <label className="login-label">
+              Elegí un PIN de 6 dígitos
+              <div style={{ fontSize: 11, color: 'var(--polvo)', marginBottom: 8 }}>
+                Lo vas a usar cada vez que ingreses al sistema. No lo olvides.
+              </div>
+              <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+                {pin.map((d, i) => (
+                  <input
+                    key={i}
+                    ref={(el) => { inputRefs.current[i] = el }}
+                    type="tel"
+                    inputMode="numeric"
+                    maxLength={1}
+                    value={d}
+                    onChange={(e) => handlePinChange(i, e.target.value)}
+                    onKeyDown={(e) => handlePinKeyDown(i, e)}
+                    disabled={cargando}
+                    style={{
+                      width: 44, height: 54, textAlign: 'center', fontSize: 22, fontWeight: 700,
+                      border: '2px solid var(--borde)', borderRadius: 8, fontFamily: 'var(--font-data)',
+                      background: d ? 'var(--cielo)' : 'var(--blanco)',
+                      borderColor: d ? 'var(--pasto)' : 'var(--borde)',
+                      outline: 'none', color: 'var(--tierra)',
+                    }}
+                  />
+                ))}
+              </div>
+            </label>
+
+            {error && <div className="login-error">{error}</div>}
+
+            <button type="submit" className="login-btn" disabled={cargando || !nombre.trim() || pinCompleto.length < 6}>
+              {cargando ? 'Registrando...' : 'Crear cuenta e ingresar'}
+            </button>
+
+            <button type="button" className="grabar-cancelar" style={{ marginTop: 12, display: 'block', width: '100%' }} onClick={() => { setPaso('telefono'); setPin(['','','','','','']); setError(null) }}>
+              ← Cambiar número
+            </button>
+          </form>
+        )}
+
+        <div className="login-ayuda" style={{ marginTop: 20, fontSize: 11 }}>
+          SIGAV · Establecimiento Don Facu · Córdoba, Argentina
+        </div>
       </div>
     </div>
   )

@@ -79,6 +79,13 @@ export const api = {
         body:   JSON.stringify({ telefono, pin }),
       }),
     me: () => request<any>('/api/auth/me'),
+    existeTelefono: (telefono: string) =>
+  request<{ existe: boolean; activo?: boolean; nombre?: string; mensaje?: string }>(`/api/auth/existe/${telefono}`),
+registro: (datos: { telefono: string; nombre: string; pin: string }) =>
+  request<{ token: string; usuario: any }>('/api/auth/registro', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  }),
   },
 
   // ── Dashboard ─────────────────────────────────────────────────

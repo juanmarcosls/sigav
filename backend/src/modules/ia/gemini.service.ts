@@ -1,9 +1,9 @@
 // backend/src/modules/ia/gemini.service.ts
 //
-// Reemplaza a whisper.service.ts + claude.service.ts.
-// Gemini procesa el audio directamente (multimodal) y devuelve, en una
-// sola llamada, tanto la transcripción como las entidades extraídas.
-// Usa el free tier de Google AI Studio — sin tarjeta, sin vencimiento.
+// Ahora Gemini solo hace EXTRACCIÓN DE ENTIDADES desde texto.
+// La transcripción del audio la hace Groq (groq.service.ts).
+// Esto separa las responsabilidades y evita agotar el quota de Gemini
+// con tokens de audio (que consumen 10x más que texto).
 
 import { GoogleGenerativeAI } from '@google/generative-ai'
 import { env } from '../../config/env'
@@ -11,35 +11,26 @@ import { logger } from '../../utils/logger'
 import { SYSTEM_PROMPT_EXTRACCION, EntidadExtraida } from './prompts'
 
 const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY)
+const MODEL  = 'gemini-2.0-flash-lite'
 
-// gemini-2.0-flash-exp soporta audio nativo y tiene el free tier más generoso
-const MODEL = 'gemini-2.0-flash-lite'
-
-export async function procesarAudioConGemini(
-  audioBuffer: Buffer,
-  mimeType = 'audio/ogg'
-): Promise<EntidadExtraida> {
-  logger.debug('Enviando audio a Gemini para transcripción + extracción...')
+// ── Extraer entidades desde texto transcripto ─────────────────────
+// Recibe el texto de Groq/Whisper y devuelve el JSON estructurado.
+export async function extraerEntidadesDeTexto(transcripcion: string): Promise<EntidadExtraida> {
+  logger.debug(`Extrayendo entidades de: "${transcripcion.substring(0, 80)}..."`)
 
   const model = genAI.getGenerativeModel({
     model: MODEL,
     systemInstruction: SYSTEM_PROMPT_EXTRACCION,
     generationConfig: {
-      responseMimeType: 'application/json', // Fuerza salida JSON válida
-      temperature: 0.2,                     // Baja temperatura — queremos extracción precisa, no creativa
+      responseMimeType: 'application/json',
+      temperature: 0.1,
     },
   })
 
-  const audioBase64 = audioBuffer.toString('base64')
-
   const result = await model.generateContent([
     {
-      inlineData: {
-        mimeType,
-        data: audioBase64,
-      },
+      text: `Transcripción del audio del productor: "${transcripcion}"\n\nExtrae la información estructurada según las instrucciones del sistema.`,
     },
-    { text: 'Procesá este audio según las instrucciones del sistema.' },
   ])
 
   const texto = result.response.text()
@@ -47,24 +38,40 @@ export async function procesarAudioConGemini(
   let entidad: EntidadExtraida
   try {
     entidad = JSON.parse(texto)
-  } catch (error) {
+  } catch {
     logger.error('Gemini devolvió JSON inválido:', texto)
     throw new Error('No se pudo interpretar la respuesta de la IA')
   }
 
-  logger.info(
-    `Gemini procesó audio — tipo: ${entidad.tipo}, confianza: ${entidad.confianza}, ` +
-    `transcripción: "${entidad.transcripcion?.substring(0, 80)}..."`
-  )
+  // Como ahora recibimos texto (no audio), la transcripción viene de Groq
+  // — la seteamos manualmente si Gemini no la incluyó
+  if (!entidad.transcripcion) {
+    entidad.transcripcion = transcripcion
+  }
 
+  logger.info(`Gemini extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
   return entidad
 }
 
-// ── Función auxiliar para consultas de texto (sin audio) ──────────
-// Se usa cuando el productor escribe en vez de mandar audio, o para
-// responder preguntas tipo "¿cuánto gasoil me queda?"
+// ── Mantener compatibilidad con el worker de WhatsApp ─────────────
+// El worker de audio de WhatsApp todavía usa procesarAudioConGemini.
+// Lo reemplazamos para que use Groq + Gemini en vez de Gemini solo.
+export async function procesarAudioConGemini(
+  audioBuffer: Buffer,
+  mimeType = 'audio/ogg'
+): Promise<EntidadExtraida> {
+  const { transcribirAudioConGroq } = await import('./groq.service')
+
+  logger.info('Transcribiendo con Groq...')
+  const transcripcion = await transcribirAudioConGroq(audioBuffer, mimeType)
+
+  logger.info('Extrayendo entidades con Gemini...')
+  return extraerEntidadesDeTexto(transcripcion)
+}
+
+// ── Consultas de texto libre ──────────────────────────────────────
 export async function consultarGemini(prompt: string): Promise<string> {
-  const model = genAI.getGenerativeModel({ model: MODEL })
+  const model  = genAI.getGenerativeModel({ model: MODEL })
   const result = await model.generateContent(prompt)
   return result.response.text()
 }

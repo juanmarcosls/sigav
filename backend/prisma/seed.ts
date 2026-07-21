@@ -25,12 +25,12 @@ async function main() {
   // Formato: código de país + código de área + número (sin +, sin 0, sin 15)
   // Ejemplo Argentina Córdoba: 5493516XXXXXXX
   const usuario = await prisma.usuario.upsert({
-    where:  { telefono: '5493516000000' },
+    where:  { telefono: '5493576525212' },
     update: {},
     create: {
-      nombre:         'Facu',
-      telefono:       '5493516000000',   // ← CAMBIÁ ESTO por tu número real
-      email:          'facu@sigav.com',
+      nombre:         'Juan Marcos',
+      telefono:       '5493576525212',   // ← CAMBIÁ ESTO por tu número real
+      email:          'juanmarcoslemossmit@gmail.com',
       rol:            'ADMIN',
       organizacionId: org.id,
     },

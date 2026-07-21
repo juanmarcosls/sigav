@@ -21,14 +21,16 @@ interface Resultado {
   datos?:        any
   advertencias?: string[]
   requiereConfirmacion?: boolean
+  audioId?:      string
 }
 
 export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => void }) {
-  const [abierto, setAbierto]     = useState(false)
-  const [estado, setEstado]       = useState<Estado>('idle')
-  const [segundos, setSegundos]   = useState(0)
-  const [resultado, setResultado] = useState<Resultado | null>(null)
-  const [error, setError]         = useState<string | null>(null)
+  const [abierto, setAbierto]         = useState(false)
+  const [estado, setEstado]           = useState<Estado>('idle')
+  const [segundos, setSegundos]       = useState(0)
+  const [resultado, setResultado]     = useState<Resultado | null>(null)
+  const [error, setError]             = useState<string | null>(null)
+  const [confirmando, setConfirmando] = useState(false)
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef        = useRef<Blob[]>([])
@@ -118,13 +120,13 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     try {
       const token = localStorage.getItem('sigav_token')
       const res = await fetch(`${BASE_URL}/api/audio/procesar`, {
-  method: 'POST',
-  headers: {
-    'Content-Type':  mimeType,
-    'Authorization': `Bearer ${token}`,
-  },
-  body: blob,
-})
+        method: 'POST',
+        headers: {
+          'Content-Type':  mimeType,
+          'Authorization': `Bearer ${token}`,
+        },
+        body: blob,
+      })
 
       const data = await res.json()
 
@@ -143,6 +145,32 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al procesar el audio')
       setEstado('error')
+    }
+  }
+
+  async function confirmarRegistro() {
+    if (!resultado?.audioId) return
+    setConfirmando(true)
+    try {
+      const token = localStorage.getItem('sigav_token')
+      const res = await fetch(`${BASE_URL}/api/audio/confirmar`, {
+        method: 'POST',
+        headers: {
+          'Content-Type':  'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({ audioId: resultado.audioId }),
+      })
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`)
+
+      setResultado({ ...resultado, ok: true, mensaje: data.mensaje, requiereConfirmacion: false })
+      if (onRegistrado) setTimeout(onRegistrado, 1500)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo confirmar el registro')
+      setEstado('error')
+    } finally {
+      setConfirmando(false)
     }
   }
 
@@ -276,14 +304,20 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
 
                 <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                   {!resultado.ok && resultado.requiereConfirmacion && (
-                    <button className="btn-primario" style={{ flex: 1 }} onClick={limpiar}>
-                      Reintentar
-                    </button>
+                    <>
+                      <button className="btn-primario" style={{ flex: 1 }} onClick={confirmarRegistro} disabled={confirmando}>
+                        {confirmando ? 'Guardando...' : '✅ Confirmar'}
+                      </button>
+                      <button className="btn-secundario" style={{ flex: 1 }} onClick={limpiar} disabled={confirmando}>
+                        Reintentar
+                      </button>
+                    </>
                   )}
                   <button
                     className={resultado.ok ? 'btn-primario' : 'btn-secundario'}
                     style={{ flex: 1 }}
                     onClick={() => setAbierto(false)}
+                    disabled={confirmando}
                   >
                     {resultado.ok ? 'Cerrar' : 'Cancelar'}
                   </button>

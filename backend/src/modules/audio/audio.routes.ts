@@ -4,7 +4,7 @@ import { prisma } from '../../config/prisma'
 import { logger } from '../../utils/logger'
 import { transcribirAudioConGroq } from '../ia/groq.service'
 import { extraerEntidadesDeTexto } from '../ia/gemini.service'
-import { resolverLote, resolverInsumo, resolverDepositoPrincipal, resolverCampanaActiva, validarStock } from '../ia/resolver.service'
+import { resolverLote, resolverInsumo, resolverDepositoParaInsumo, resolverDepositoPrincipal, resolverCampanaActiva, validarStock } from '../ia/resolver.service'
 import { obtenerCotizacionDolar } from '../cotizacion/cotizacion.service'
 import { CategoriaGasto } from '@prisma/client'
 
@@ -60,7 +60,7 @@ export async function audioRoutes(app: FastifyInstance) {
       const datos    = entidad.datos as any
       const lote     = datos.lote   ? await resolverLote(datos.lote, organizacionId)     : null
       const insumo   = datos.insumo ? await resolverInsumo(datos.insumo, organizacionId) : null
-      const deposito = await resolverDepositoPrincipal(organizacionId)
+      const deposito = insumo ? await resolverDepositoParaInsumo(insumo.id, organizacionId) : await resolverDepositoPrincipal(organizacionId)
 
       if (!lote || !insumo || !deposito) {
         await prisma.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'VALIDANDO' } })

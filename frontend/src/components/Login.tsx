@@ -111,7 +111,7 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
   }
 
   return (
-    <div className="login-bg">
+    <div className="login-page">
       <div className="login-card">
 
         {/* Logo */}
@@ -270,7 +270,7 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
         )}
 
         <div className="login-ayuda" style={{ marginTop: 20, fontSize: 11 }}>
-          SIGAV · Establecimiento Don Facu · Córdoba, Argentina
+          SIGAV · Córdoba, Argentina
         </div>
       </div>
     </div>

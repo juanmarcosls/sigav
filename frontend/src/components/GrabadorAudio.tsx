@@ -5,6 +5,7 @@
 // que Gemini lo transcriba y extraiga los datos automáticamente.
 
 import { useState, useRef, useEffect } from 'react'
+import { BASE_URL } from '../lib/api'
 
 type Estado =
   | 'idle'          // Esperando que el usuario toque el botón
@@ -116,14 +117,14 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
 
     try {
       const token = localStorage.getItem('sigav_token')
-      const res   = await fetch('/api/audio/procesar', {
-        method: 'POST',
-        headers: {
-          'Content-Type':  mimeType,
-          'Authorization': `Bearer ${token}`,
-        },
-        body: blob,
-      })
+      const res = await fetch(`${BASE_URL}/api/audio/procesar`, {
+  method: 'POST',
+  headers: {
+    'Content-Type':  mimeType,
+    'Authorization': `Bearer ${token}`,
+  },
+  body: blob,
+})
 
       const data = await res.json()
 

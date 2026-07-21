@@ -6,7 +6,7 @@ dotenv.config()
 const envSchema = z.object({
   DATABASE_URL:             z.string().min(1),
   REDIS_URL:                z.string().min(1),
-  GEMINI_API_KEY:           z.string().min(1),
+  GEMINI_API_KEY:           z.string().optional(),
   GROQ_API_KEY:             z.string().min(1),
   JWT_SECRET:               z.string().min(16),
   PORT:                     z.string().default('3000').transform(Number),

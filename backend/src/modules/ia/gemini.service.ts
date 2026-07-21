@@ -1,77 +1,73 @@
 // backend/src/modules/ia/gemini.service.ts
 //
-// Ahora Gemini solo hace EXTRACCIÓN DE ENTIDADES desde texto.
-// La transcripción del audio la hace Groq (groq.service.ts).
-// Esto separa las responsabilidades y evita agotar el quota de Gemini
-// con tokens de audio (que consumen 10x más que texto).
+// Ahora usa Groq (llama-3.3-70b) para extracción de entidades.
+// Gemini fue reemplazado completamente — todo con Groq, sin límites diarios.
 
-import { GoogleGenerativeAI } from '@google/generative-ai'
+import Groq from 'groq-sdk'
 import { env } from '../../config/env'
 import { logger } from '../../utils/logger'
 import { SYSTEM_PROMPT_EXTRACCION, EntidadExtraida } from './prompts'
+import { transcribirAudioConGroq } from './groq.service'
 
-const genAI = new GoogleGenerativeAI(env.GEMINI_API_KEY)
-const MODEL  = 'gemini-2.0-flash-lite'
+const groq = new Groq({ apiKey: env.GROQ_API_KEY })
+
+const MODEL_TEXTO = 'llama-3.3-70b-versatile'
 
 // ── Extraer entidades desde texto transcripto ─────────────────────
-// Recibe el texto de Groq/Whisper y devuelve el JSON estructurado.
 export async function extraerEntidadesDeTexto(transcripcion: string): Promise<EntidadExtraida> {
   logger.debug(`Extrayendo entidades de: "${transcripcion.substring(0, 80)}..."`)
 
-  const model = genAI.getGenerativeModel({
-    model: MODEL,
-    systemInstruction: SYSTEM_PROMPT_EXTRACCION,
-    generationConfig: {
-      responseMimeType: 'application/json',
-      temperature: 0.1,
-    },
+  const completion = await groq.chat.completions.create({
+    model: MODEL_TEXTO,
+    messages: [
+      {
+        role:    'system',
+        content: SYSTEM_PROMPT_EXTRACCION,
+      },
+      {
+        role:    'user',
+        content: `Transcripción del audio del productor: "${transcripcion}"\n\nExtrae la información estructurada. Respondé ÚNICAMENTE con JSON válido, sin texto adicional.`,
+      },
+    ],
+    temperature:     0.1,
+    response_format: { type: 'json_object' }, // Fuerza salida JSON válida
   })
 
-  const result = await model.generateContent([
-    {
-      text: `Transcripción del audio del productor: "${transcripcion}"\n\nExtrae la información estructurada según las instrucciones del sistema.`,
-    },
-  ])
-
-  const texto = result.response.text()
+  const texto = completion.choices[0]?.message?.content ?? ''
 
   let entidad: EntidadExtraida
   try {
     entidad = JSON.parse(texto)
   } catch {
-    logger.error('Gemini devolvió JSON inválido:', texto)
+    logger.error('Groq devolvió JSON inválido:', texto)
     throw new Error('No se pudo interpretar la respuesta de la IA')
   }
 
-  // Como ahora recibimos texto (no audio), la transcripción viene de Groq
-  // — la seteamos manualmente si Gemini no la incluyó
   if (!entidad.transcripcion) {
     entidad.transcripcion = transcripcion
   }
 
-  logger.info(`Gemini extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
+  logger.info(`Groq extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
   return entidad
 }
 
-// ── Mantener compatibilidad con el worker de WhatsApp ─────────────
-// El worker de audio de WhatsApp todavía usa procesarAudioConGemini.
-// Lo reemplazamos para que use Groq + Gemini en vez de Gemini solo.
+// ── Compatibilidad con el worker de WhatsApp ──────────────────────
 export async function procesarAudioConGemini(
   audioBuffer: Buffer,
   mimeType = 'audio/ogg'
 ): Promise<EntidadExtraida> {
-  const { transcribirAudioConGroq } = await import('./groq.service')
-
-  logger.info('Transcribiendo con Groq...')
+  logger.info('Transcribiendo con Groq (Whisper)...')
   const transcripcion = await transcribirAudioConGroq(audioBuffer, mimeType)
 
-  logger.info('Extrayendo entidades con Gemini...')
+  logger.info('Extrayendo entidades con Groq (Llama)...')
   return extraerEntidadesDeTexto(transcripcion)
 }
 
 // ── Consultas de texto libre ──────────────────────────────────────
 export async function consultarGemini(prompt: string): Promise<string> {
-  const model  = genAI.getGenerativeModel({ model: MODEL })
-  const result = await model.generateContent(prompt)
-  return result.response.text()
+  const completion = await groq.chat.completions.create({
+    model:    MODEL_TEXTO,
+    messages: [{ role: 'user', content: prompt }],
+  })
+  return completion.choices[0]?.message?.content ?? ''
 }

@@ -36,19 +36,34 @@ export async function extraerEntidadesDeTexto(transcripcion: string): Promise<En
   const texto = completion.choices[0]?.message?.content ?? ''
 
   let entidad: EntidadExtraida
-  try {
-    entidad = JSON.parse(texto)
-  } catch {
-    logger.error('Groq devolvió JSON inválido:', texto)
-    throw new Error('No se pudo interpretar la respuesta de la IA')
-  }
+try {
+  const raw = JSON.parse(texto)
 
-  if (!entidad.transcripcion) {
-    entidad.transcripcion = transcripcion
+  // Groq Llama devuelve los datos a nivel raíz (no anidados en "datos")
+  // Normalizamos para que siempre tenga la estructura esperada
+  entidad = {
+    transcripcion:        raw.transcripcion ?? transcripcion,
+    tipo:                 raw.tipo ?? 'desconocido',
+    confianza:            raw.confianza ?? raw.niveles_de_confianza ?? 'media',
+    requiereConfirmacion: raw.requiereConfirmacion ?? false,
+    mensajeConfirmacion:  raw.mensajeConfirmacion ?? '¿Podés confirmar los datos?',
+    advertencias:         raw.advertencias ?? [],
+    datos: raw.datos ?? {
+      // Si los datos vienen a nivel raíz, los agrupamos
+      insumo:        raw.insumo,
+      cantidad:      raw.cantidad_total ?? raw.cantidad,
+      unidad:        raw.unidad,
+      lote:          raw.lote,
+      laborRealizada: raw.laborRealizada ?? raw.labor ?? 'Aplicación',
+      dosis:         raw.dosis,
+      hectareas:     raw.hectareas,
+      fecha:         raw.fecha,
+    },
   }
-
-  // logger.info(`Groq extrajo: tipo=${entidad.tipo}, confianza=${entidad.confianza}`)
-  logger.info(`Groq JSON completo: ${JSON.stringify(entidad)}`)
+} catch {
+  logger.error('Groq devolvió JSON inválido:', texto)
+  throw new Error('No se pudo interpretar la respuesta de la IA')
+}
   return entidad
 }
 

@@ -111,17 +111,17 @@ export default function ComboboxDinamico({ tipo, label, valorInicialTexto, onSel
         }}>
           {cargando && <div style={{ padding: 10, fontSize: 13, color: '#999' }}>Buscando...</div>}
           {coincidencias.map(c => (
-            <div
-              key={c.id}
-              onMouseDown={() => elegir(c)}
-              style={{ padding: '10px 12px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f0f0f0' }}
-            >
+  <div
+    key={c.id}
+    onMouseDown={e => { e.preventDefault(); elegir(c) }}
+    style={{ padding: '10px 12px', fontSize: 14, cursor: 'pointer', borderBottom: '1px solid #f0f0f0' }}
+  >
               {c.nombre} {c.score > 0 && <span style={{ color: '#999', fontSize: 11 }}>({Math.round(c.score * 100)}% parecido)</span>}
             </div>
           ))}
           {sugerirCrear && query.trim() && (
-            <div
-              onMouseDown={() => setModalCrear(true)}
+  <div
+    onMouseDown={e => { e.preventDefault(); setModalCrear(true) }}
               style={{ padding: '10px 12px', fontSize: 14, cursor: 'pointer', color: 'var(--pasto)', fontWeight: 600 }}
             >
               ➕ Crear "{query.trim()}"

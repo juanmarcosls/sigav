@@ -99,13 +99,30 @@ export async function opcionesRoutes(app: FastifyInstance) {
     const body = request.body as any
 
     if (body?.tipo === 'lote') {
-      const parsed = crearLoteSchema.safeParse(body)
-      if (!parsed.success) return reply.code(400).send({ error: 'Datos inválidos', detalle: parsed.error.flatten() })
-      const campo = await prisma.campo.findFirst({ where: { id: parsed.data.campoId, organizacionId } })
-      if (!campo) return reply.code(400).send({ error: 'Campo inválido' })
-      const lote = await prisma.lote.create({ data: { nombre: parsed.data.nombre, hectareas: parsed.data.hectareas, campoId: campo.id } })
-      return reply.code(201).send({ id: lote.id, nombre: lote.nombre })
-    }
+  const parsed = crearLoteSchema.safeParse(body)
+  if (!parsed.success) return reply.code(400).send({ error: 'Datos inválidos', detalle: parsed.error.flatten() })
+  const campo = await prisma.campo.findFirst({ where: { id: parsed.data.campoId, organizacionId } })
+  if (!campo) return reply.code(400).send({ error: 'Campo inválido' })
+
+  const lote = await prisma.$transaction(async (tx) => {
+    const nuevoLote = await tx.lote.create({
+      data: { nombre: parsed.data.nombre, hectareas: parsed.data.hectareas, campoId: campo.id },
+    })
+    // Campaña "default" para que el lote aparezca de entrada en Costos/Lotes.
+    // El usuario puede editar el cultivo/presupuesto real desde el dashboard después.
+    await tx.campana.create({
+      data: {
+        nombre:      `Campaña ${new Date().getFullYear()}`,
+        cultivo:     'OTRO',
+        fechaInicio: new Date(),
+        loteId:      nuevoLote.id,
+      },
+    })
+    return nuevoLote
+  })
+
+  return reply.code(201).send({ id: lote.id, nombre: lote.nombre })
+}
 
     if (body?.tipo === 'insumo') {
       const parsed = crearInsumoSchema.safeParse(body)

@@ -391,14 +391,14 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
                       onSeleccionar={(id) => setDepositoForm(id ?? '')}
                     />
 
-                    {tipoForm === 'egreso' && (
+                   
                       <ComboboxDinamico
   tipo="lote"
   label="Lote (opcional)"
   valorInicialTexto={resultado.datos?.lote ?? ''}
   onSeleccionar={(id) => setLoteForm(id ?? '')}
 />
-                    )}
+                    
 
                   </div>
                 )}

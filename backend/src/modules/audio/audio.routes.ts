@@ -1,5 +1,6 @@
 // backend/src/modules/audio/audio.routes.ts
 import { FastifyInstance } from 'fastify'
+import { z } from 'zod'
 import { prisma } from '../../config/prisma'
 import { logger } from '../../utils/logger'
 import { transcribirAudioConGroq } from '../ia/groq.service'
@@ -52,9 +53,27 @@ export async function audioRoutes(app: FastifyInstance) {
         data:  { entidadesJson: entidad as any },
       })
 
+      const datosBase = (entidad.datos as any) ?? {}
+      const tipoSugerido: 'ingreso' | 'egreso' = entidad.tipo === 'ingreso_compra' ? 'ingreso' : 'egreso'
+
+      // ── Rama 1: no es un egreso claro, o confianza baja ─────────
       if (entidad.tipo !== 'egreso_insumo' || entidad.confianza === 'baja') {
         await prisma.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'VALIDANDO' } })
-        return reply.send({ ok: false, requiereConfirmacion: true, transcripcion, mensaje: entidad.mensajeConfirmacion, tipo: entidad.tipo, datos: entidad.datos, advertencias: entidad.advertencias, audioId: audioRegistro.id })
+
+        const insumoSug   = datosBase.insumo ? await resolverInsumo(datosBase.insumo, organizacionId).catch(() => null) : null
+        const loteSug     = datosBase.lote   ? await resolverLote(datosBase.lote, organizacionId).catch(() => null) : null
+        const depositoSug = insumoSug ? await resolverDepositoParaInsumo(insumoSug.id, organizacionId).catch(() => null) : null
+
+        return reply.send({
+          ok: false, requiereConfirmacion: true, transcripcion,
+          mensaje: entidad.mensajeConfirmacion, tipo: entidad.tipo, datos: entidad.datos,
+          advertencias: entidad.advertencias, audioId: audioRegistro.id,
+          tipoSugerido,
+          insumoIdSugerido:   insumoSug?.id ?? null,
+          loteIdSugerido:     loteSug?.id ?? null,
+          depositoIdSugerido: depositoSug?.id ?? null,
+          cantidadSugerida:   datosBase.cantidad ?? null,
+        })
       }
 
       const datos    = entidad.datos as any
@@ -62,14 +81,38 @@ export async function audioRoutes(app: FastifyInstance) {
       const insumo   = datos.insumo ? await resolverInsumo(datos.insumo, organizacionId) : null
       const deposito = insumo ? await resolverDepositoParaInsumo(insumo.id, organizacionId) : await resolverDepositoPrincipal(organizacionId)
 
+      // ── Rama 2: no se pudo resolver lote/insumo/depósito ────────
       if (!lote || !insumo || !deposito) {
         await prisma.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'VALIDANDO' } })
-        return reply.send({ ok: false, requiereConfirmacion: true, transcripcion, mensaje: entidad.mensajeConfirmacion, tipo: entidad.tipo, datos: entidad.datos, advertencias: [...entidad.advertencias, !lote ? `No se encontró el lote "${datos.lote}"` : '', !insumo ? `No se encontró el insumo "${datos.insumo}"` : ''].filter(Boolean), audioId: audioRegistro.id })
+        return reply.send({
+          ok: false, requiereConfirmacion: true, transcripcion,
+          mensaje: entidad.mensajeConfirmacion, tipo: entidad.tipo, datos: entidad.datos,
+          advertencias: [...entidad.advertencias, !lote ? `No se encontró el lote "${datos.lote}"` : '', !insumo ? `No se encontró el insumo "${datos.insumo}"` : ''].filter(Boolean),
+          audioId: audioRegistro.id,
+          tipoSugerido: 'egreso',
+          insumoIdSugerido:   insumo?.id ?? null,
+          loteIdSugerido:     lote?.id ?? null,
+          depositoIdSugerido: deposito?.id ?? null,
+          cantidadSugerida:   datos.cantidad ?? null,
+        })
       }
 
       const { ok: stockOk, disponible } = await validarStock(insumo.id, deposito.id, datos.cantidad)
+
+      // ── Rama 3: stock insuficiente ───────────────────────────────
       if (!stockOk) {
-        return reply.send({ ok: false, requiereConfirmacion: true, transcripcion, mensaje: `⚠️ Stock insuficiente de ${insumo.nombre}. Disponible: ${disponible} ${insumo.unidad.toLowerCase()}.`, tipo: entidad.tipo, datos: entidad.datos, advertencias: [`Stock insuficiente: disponible ${disponible}, requerido ${datos.cantidad}`], audioId: audioRegistro.id })
+        return reply.send({
+          ok: false, requiereConfirmacion: true, transcripcion,
+          mensaje: `⚠️ Stock insuficiente de ${insumo.nombre}. Disponible: ${disponible} ${insumo.unidad.toLowerCase()}.`,
+          tipo: entidad.tipo, datos: entidad.datos,
+          advertencias: [`Stock insuficiente: disponible ${disponible}, requerido ${datos.cantidad}`],
+          audioId: audioRegistro.id,
+          tipoSugerido: 'egreso',
+          insumoIdSugerido:   insumo.id,
+          loteIdSugerido:     lote.id,
+          depositoIdSugerido: deposito.id,
+          cantidadSugerida:   datos.cantidad ?? null,
+        })
       }
 
       const stockActual = await prisma.stockActual.findUnique({ where: { insumoId_depositoId: { insumoId: insumo.id, depositoId: deposito.id } } })
@@ -102,134 +145,112 @@ export async function audioRoutes(app: FastifyInstance) {
     }
   })
 
-  // ── POST /api/audio/confirmar — el usuario revisó y confirma un
-  // registro que había quedado pendiente (baja confianza, ingreso,
-  // lote/insumo no resuelto automáticamente, etc.) ─────────────────
+  // ── POST /api/audio/confirmar — el usuario revisó/corrigió los
+  // datos en el formulario editable y confirma el registro final.
+  // Ya no reinterpreta el texto: usa directamente los IDs elegidos. ──
+  const confirmarSchema = z.object({
+    audioId:       z.string(),
+    tipo:          z.enum(['ingreso', 'egreso']),
+    insumoId:      z.string(),
+    depositoId:    z.string(),
+    loteId:        z.string().optional(),
+    cantidad:      z.number().positive(),
+    observaciones: z.string().optional(),
+  })
+
   app.post('/confirmar', auth, async (request, reply) => {
     const { usuarioId, organizacionId } = request.user as any
-    const { audioId } = request.body as { audioId?: string }
 
-    if (!audioId) {
-      return reply.code(400).send({ error: 'Falta el audioId a confirmar' })
+    const body = confirmarSchema.safeParse(request.body)
+    if (!body.success) {
+      return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten() })
     }
 
-    const audioRegistro = await prisma.audioRegistro.findFirst({
-      where: { id: audioId, organizacionId },
-    })
+    const { audioId, tipo, insumoId, depositoId, loteId, cantidad, observaciones } = body.data
 
-    if (!audioRegistro || !audioRegistro.entidadesJson) {
-      return reply.code(404).send({ error: 'No se encontró el registro de audio a confirmar' })
-    }
+    const audioRegistro = await prisma.audioRegistro.findFirst({ where: { id: audioId, organizacionId } })
+    if (!audioRegistro) return reply.code(404).send({ error: 'No se encontró el registro de audio a confirmar' })
+    if (audioRegistro.estadoProceso === 'COMPLETADO') return reply.code(400).send({ error: 'Este registro ya fue confirmado anteriormente' })
 
-    if (audioRegistro.estadoProceso === 'COMPLETADO') {
-      return reply.code(400).send({ error: 'Este registro ya fue confirmado anteriormente' })
-    }
+    const insumo = await prisma.insumo.findFirst({ where: { id: insumoId, organizacionId } })
+    if (!insumo) return reply.code(400).send({ error: 'El insumo seleccionado no es válido' })
 
-    const entidad = audioRegistro.entidadesJson as any
-    const datos   = entidad.datos ?? {}
-    const esIngreso = entidad.tipo === 'ingreso_compra'
+    const deposito = await prisma.deposito.findFirst({ where: { id: depositoId, organizacionId } })
+    if (!deposito) return reply.code(400).send({ error: 'El depósito seleccionado no es válido' })
 
-    const insumo = datos.insumo ? await resolverInsumo(datos.insumo, organizacionId) : null
-    if (!insumo) {
-      return reply.code(400).send({ error: `No se encontró el insumo "${datos.insumo}". Registralo manualmente desde el dashboard.` })
-    }
-    if (!datos.cantidad || datos.cantidad <= 0) {
-      return reply.code(400).send({ error: 'No se pudo determinar la cantidad. Registrá el movimiento manualmente.' })
-    }
-
-    const deposito = (await resolverDepositoParaInsumo(insumo.id, organizacionId)) ?? await resolverDepositoPrincipal(organizacionId)
-    if (!deposito) {
-      return reply.code(400).send({ error: 'No se encontró un depósito disponible para este insumo.' })
+    let lote = null
+    if (tipo === 'egreso' && loteId) {
+      lote = await prisma.lote.findFirst({ where: { id: loteId, campo: { organizacionId } } })
+      if (!lote) return reply.code(400).send({ error: 'El lote seleccionado no es válido' })
     }
 
     try {
-      // ── Caso INGRESO ─────────────────────────────────────────
-      if (esIngreso) {
+      // ── INGRESO ──────────────────────────────────────────────
+      if (tipo === 'ingreso') {
         await prisma.$transaction(async (tx) => {
           await tx.movimientoStock.create({
             data: {
-              tipo: 'INGRESO', cantidad: datos.cantidad,
-              insumoId: insumo.id, depositoId: deposito.id,
-              usuarioId, audioId: audioRegistro.id,
-              observaciones: datos.laborRealizada || `Registro por voz: ${audioRegistro.transcripcion?.substring(0, 100)}`,
+              tipo: 'INGRESO', cantidad,
+              insumoId, depositoId, usuarioId, audioId: audioRegistro.id,
+              observaciones: observaciones || 'Registro por voz — confirmado manualmente',
             },
           })
           await tx.stockActual.upsert({
-            where:  { insumoId_depositoId: { insumoId: insumo.id, depositoId: deposito.id } },
-            update: { cantidad: { increment: datos.cantidad } },
-            create: { insumoId: insumo.id, depositoId: deposito.id, cantidad: datos.cantidad },
+            where:  { insumoId_depositoId: { insumoId, depositoId } },
+            update: { cantidad: { increment: cantidad } },
+            create: { insumoId, depositoId, cantidad },
           })
-          await tx.audioRegistro.update({
-            where: { id: audioRegistro.id },
-            data:  { estadoProceso: 'COMPLETADO', procesadoEn: new Date() },
-          })
+          await tx.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'COMPLETADO', procesadoEn: new Date() } })
         })
 
-        return reply.send({
-          ok: true,
-          mensaje: `✅ Ingreso registrado: ${datos.cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${deposito.nombre}`,
-        })
+        return reply.send({ ok: true, mensaje: `✅ Ingreso registrado: ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${deposito.nombre}` })
       }
 
-      // ── Caso EGRESO ──────────────────────────────────────────
-      const lote = datos.lote ? await resolverLote(datos.lote, organizacionId) : null
-      if (!lote) {
-        return reply.code(400).send({ error: `No se encontró el lote "${datos.lote}". Registrá el egreso manualmente desde el dashboard.` })
-      }
-
-      const { ok: stockOk, disponible } = await validarStock(insumo.id, deposito.id, datos.cantidad)
-      if (!stockOk) {
+      // ── EGRESO ───────────────────────────────────────────────
+      const stockActual = await prisma.stockActual.findUnique({ where: { insumoId_depositoId: { insumoId, depositoId } } })
+      const disponible  = stockActual?.cantidad ?? 0
+      if (disponible < cantidad) {
         return reply.code(400).send({ error: `Stock insuficiente de ${insumo.nombre}. Disponible: ${disponible} ${insumo.unidad.toLowerCase()}.` })
       }
 
-      const stockActual = await prisma.stockActual.findUnique({
-        where: { insumoId_depositoId: { insumoId: insumo.id, depositoId: deposito.id } },
-      })
-      const campana = await resolverCampanaActiva(lote.id)
+      const campana = lote ? await resolverCampanaActiva(lote.id) : null
       const { promedio: cotizacionDolar } = await obtenerCotizacionDolar()
-
       let precioUnitarioUsd = stockActual?.costoUsd ?? null
       if (!precioUnitarioUsd && stockActual?.costoArs) precioUnitarioUsd = stockActual.costoArs / cotizacionDolar
-      const montoUsd = Math.round((precioUnitarioUsd ?? 0) * datos.cantidad * 100) / 100
+      const montoUsd = Math.round((precioUnitarioUsd ?? 0) * cantidad * 100) / 100
       const montoArs = Math.round(montoUsd * cotizacionDolar * 100) / 100
 
       await prisma.$transaction(async (tx) => {
         const movimiento = await tx.movimientoStock.create({
           data: {
-            tipo: 'EGRESO', cantidad: datos.cantidad,
-            insumoId: insumo.id, depositoId: deposito.id, loteId: lote.id,
+            tipo: 'EGRESO', cantidad,
+            insumoId, depositoId, loteId: lote?.id,
             campanaId: campana?.id, usuarioId, audioId: audioRegistro.id,
-            observaciones: datos.laborRealizada || `Registro por voz: ${audioRegistro.transcripcion?.substring(0, 100)}`,
-            fechaLabor: datos.fecha ? new Date(datos.fecha) : new Date(),
+            observaciones: observaciones || 'Registro por voz — confirmado manualmente',
+            fechaLabor: new Date(),
             precioUnitarioUsd: precioUnitarioUsd ?? undefined,
             cotizacionUsd: cotizacionDolar,
           },
         })
-        await tx.stockActual.upsert({
-          where:  { insumoId_depositoId: { insumoId: insumo.id, depositoId: deposito.id } },
-          update: { cantidad: { decrement: datos.cantidad } },
-          create: { insumoId: insumo.id, depositoId: deposito.id, cantidad: -datos.cantidad },
+        await tx.stockActual.update({
+          where: { insumoId_depositoId: { insumoId, depositoId } },
+          data:  { cantidad: { decrement: cantidad } },
         })
         if (campana) {
           await tx.costoLote.create({
             data: {
               campanaId: campana.id, movimientoId: movimiento.id,
               categoriaGasto: mapearCategoria(insumo.categoria),
-              descripcion: `${datos.laborRealizada || 'Registro por voz'} — ${datos.cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre}`,
+              descripcion: observaciones || `Registro por voz — ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre}`,
               montoUsd, montoArs,
             },
           })
         }
-        await tx.audioRegistro.update({
-          where: { id: audioRegistro.id },
-          data:  { estadoProceso: 'COMPLETADO', procesadoEn: new Date() },
-        })
+        await tx.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'COMPLETADO', procesadoEn: new Date() } })
       })
 
-      return reply.send({
-        ok: true,
-        mensaje: `✅ Registrado: ${datos.cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${lote.nombre}.\n📦 Stock restante: ${disponible - datos.cantidad} ${insumo.unidad.toLowerCase()}`,
-      })
+      const mensajeLote = lote ? ` en ${lote.nombre}` : ''
+      return reply.send({ ok: true, mensaje: `✅ Registrado: ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre}${mensajeLote}.\n📦 Stock restante: ${disponible - cantidad} ${insumo.unidad.toLowerCase()}` })
 
     } catch (error) {
       logger.error('Error confirmando registro de audio:', error)

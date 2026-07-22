@@ -179,22 +179,22 @@ export async function audioRoutes(app: FastifyInstance) {
     if (!deposito) return reply.code(400).send({ error: 'El depósito seleccionado no es válido' })
 
     let lote = null
-    if (tipo === 'egreso' && loteId) {
-      lote = await prisma.lote.findFirst({ where: { id: loteId, campo: { organizacionId } } })
-      if (!lote) return reply.code(400).send({ error: 'El lote seleccionado no es válido' })
-    }
+if (loteId) {
+  lote = await prisma.lote.findFirst({ where: { id: loteId, campo: { organizacionId } } })
+  if (!lote) return reply.code(400).send({ error: 'El lote seleccionado no es válido' })
+}
 
     try {
       // ── INGRESO ──────────────────────────────────────────────
       if (tipo === 'ingreso') {
         await prisma.$transaction(async (tx) => {
           await tx.movimientoStock.create({
-            data: {
-              tipo: 'INGRESO', cantidad,
-              insumoId, depositoId, usuarioId, audioId: audioRegistro.id,
-              observaciones: observaciones || 'Registro por voz — confirmado manualmente',
-            },
-          })
+  data: {
+    tipo: 'INGRESO', cantidad,
+    insumoId, depositoId, loteId: lote?.id, usuarioId, audioId: audioRegistro.id,
+    observaciones: observaciones || 'Registro por voz — confirmado manualmente',
+  },
+})
           await tx.stockActual.upsert({
             where:  { insumoId_depositoId: { insumoId, depositoId } },
             update: { cantidad: { increment: cantidad } },

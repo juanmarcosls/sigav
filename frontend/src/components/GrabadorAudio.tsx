@@ -205,7 +205,7 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
           tipo:       tipoForm,
           insumoId:   insumoForm,
           depositoId: depositoForm,
-          loteId:     tipoForm === 'egreso' && loteForm ? loteForm : undefined,
+          loteId: loteForm || undefined,
           cantidad:   cantidadNum,
         }),
       })
@@ -393,11 +393,11 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
 
                     {tipoForm === 'egreso' && (
                       <ComboboxDinamico
-                        tipo="lote"
-                        label="Lote"
-                        valorInicialTexto={resultado.datos?.lote ?? ''}
-                        onSeleccionar={(id) => setLoteForm(id ?? '')}
-                      />
+  tipo="lote"
+  label="Lote (opcional)"
+  valorInicialTexto={resultado.datos?.lote ?? ''}
+  onSeleccionar={(id) => setLoteForm(id ?? '')}
+/>
                     )}
 
                   </div>

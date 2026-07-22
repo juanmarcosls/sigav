@@ -53,8 +53,6 @@ export default function ComboboxDinamico({ tipo, label, valorInicialTexto, onSel
     }
   }
 
-  // Al montar, si vino un texto sugerido del audio, buscamos y
-  // autoseleccionamos si hay match fuerte
   useEffect(() => {
     if (inicializado.current) return
     inicializado.current = true
@@ -94,6 +92,7 @@ export default function ComboboxDinamico({ tipo, label, valorInicialTexto, onSel
         type="text"
         value={query}
         disabled={disabled}
+        autoComplete="off"
         onChange={e => onCambiarTexto(e.target.value)}
         onFocus={() => setAbierto(true)}
         onBlur={() => setTimeout(() => setAbierto(false), 150)}
@@ -155,6 +154,7 @@ function ModalCrearEntidad({
   const [nombre, setNombre]           = useState(nombreInicial)
   const [campos, setCampos]           = useState<{ id: string; nombre: string }[]>([])
   const [campoId, setCampoId]         = useState('')
+  const [campoCargado, setCampoCargado] = useState(false) // evita mostrar el select antes de saber cuántos campos hay
   const [hectareas, setHectareas]     = useState('')
   const [categoria, setCategoria]     = useState('OTRO')
   const [unidad, setUnidad]           = useState('UNIDADES')
@@ -167,8 +167,15 @@ function ModalCrearEntidad({
       const token = localStorage.getItem('sigav_token')
       fetch(`${BASE_URL}/api/audio/opciones/campos`, { headers: { Authorization: `Bearer ${token}` } })
         .then(r => r.json())
-        .then(setCampos)
-        .catch(() => setCampos([]))
+        .then((data: { id: string; nombre: string }[]) => {
+          setCampos(data)
+          // Si hay un solo campo, lo usamos directo sin pedirle que elija
+          if (data.length === 1) setCampoId(data[0].id)
+          setCampoCargado(true)
+        })
+        .catch(() => setCampoCargado(true))
+    } else {
+      setCampoCargado(true)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tipo])
@@ -179,7 +186,7 @@ function ModalCrearEntidad({
 
     let body: any = { nombre: nombre.trim() }
     if (tipo === 'lote') {
-      if (!campoId) { setError('Elegí un campo'); return }
+      if (!campoId) { setError('No hay ningún campo cargado todavía. Creá uno desde el dashboard primero.'); return }
       const h = parseFloat(hectareas.replace(',', '.'))
       if (!h || h <= 0) { setError('Ingresá las hectáreas'); return }
       body = { ...body, tipo: 'lote', campoId, hectareas: h }
@@ -208,6 +215,7 @@ function ModalCrearEntidad({
   }
 
   const titulo = tipo === 'lote' ? 'Crear lote nuevo' : tipo === 'insumo' ? 'Crear insumo nuevo' : 'Crear depósito nuevo'
+  const nombreCampoActual = campos.find(c => c.id === campoId)?.nombre
 
   return (
     <div
@@ -221,16 +229,31 @@ function ModalCrearEntidad({
       <div style={{ fontWeight: 700, marginBottom: 10 }}>{titulo}</div>
 
       <input
-        type="text" value={nombre} onChange={e => setNombre(e.target.value)}
-        placeholder="Nombre" style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}
+        type="text"
+        name="sigav-nombre-entidad"
+        autoComplete="off"
+        value={nombre}
+        onChange={e => setNombre(e.target.value)}
+        placeholder="Nombre"
+        style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}
       />
 
-      {tipo === 'lote' && (
+      {tipo === 'lote' && campoCargado && (
         <>
-          <select value={campoId} onChange={e => setCampoId(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}>
-            <option value="">Elegí el campo...</option>
-            {campos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          {campos.length > 1 ? (
+            <select value={campoId} onChange={e => setCampoId(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}>
+              <option value="">Elegí el campo...</option>
+              {campos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          ) : campos.length === 1 ? (
+            <div style={{ fontSize: 13, color: '#666', marginBottom: 8 }}>
+              📍 Campo: <strong>{nombreCampoActual}</strong>
+            </div>
+          ) : (
+            <div style={{ fontSize: 13, color: '#B8860B', marginBottom: 8 }}>
+              ⚠️ No hay ningún campo cargado. Creá uno primero desde el dashboard.
+            </div>
+          )}
           <input
             type="number" inputMode="decimal" value={hectareas} onChange={e => setHectareas(e.target.value)}
             placeholder="Hectáreas" style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}
@@ -264,7 +287,7 @@ function ModalCrearEntidad({
         </>
       )}
 
-      {tipo === 'deposito' && (
+      {tipo === 'deposito' && campoCargado && (
         <>
           <select value={tipoDeposito} onChange={e => setTipoDeposito(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}>
             <option value="GALPON">Galpón</option>
@@ -272,10 +295,12 @@ function ModalCrearEntidad({
             <option value="SILO">Silo</option>
             <option value="OTRO">Otro</option>
           </select>
-          <select value={campoId} onChange={e => setCampoId(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}>
-            <option value="">Sin campo asociado (opcional)</option>
-            {campos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
-          </select>
+          {campos.length > 1 && (
+            <select value={campoId} onChange={e => setCampoId(e.target.value)} style={{ width: '100%', padding: 8, borderRadius: 6, marginBottom: 8 }}>
+              <option value="">Sin campo asociado (opcional)</option>
+              {campos.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
+            </select>
+          )}
         </>
       )}
 

@@ -153,7 +153,25 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
     porLote:   () => request<CostoLote[]>('/api/costos/lotes'),
     evolucion: (semanas = 12) => request<any>(`/api/costos/evolucion?semanas=${semanas}`),
   },
+   // ── Campañas ──────────────────────────────────────────────────
+  campanas: {
+    listar: (estado?: 'activa' | 'finalizada') => {
+      const qs = estado ? `?estado=${estado}` : ''
+      return request<CampanaItem[]>(`/api/campanas${qs}`)
+    },
+    detalle: (id: string) => request<CampanaDetalle>(`/api/campanas/${id}`),
+    editar: (id: string, datos: {
+      nombre?:      string
+      cultivo?:     TipoCultivo
+      presupuesto?: number | null
+      fechaFin?:    string | null
+    }) => request<CampanaItem>(`/api/campanas/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(datos),
+    }),
+  },
 }
+
 
 // ── Tipos ─────────────────────────────────────────────────────────
 export interface DashboardData {
@@ -260,4 +278,31 @@ export interface CostoLote {
   desvioUsdHa:           number | null
   alerta:                boolean
   puntoEquilibrioQqHa:   number
+}
+
+export type TipoCultivo =
+  | 'SOJA' | 'MAIZ' | 'TRIGO' | 'GIRASOL' | 'SORGO'
+  | 'ALFALFA' | 'BOVINOS_CARNE' | 'BOVINOS_LECHE' | 'PORCINOS' | 'OTRO'
+ 
+export interface CampanaItem {
+  id:          string
+  nombre:      string
+  cultivo:     TipoCultivo
+  fechaInicio: string
+  fechaFin:    string | null
+  presupuesto: number | null
+  lote:        { id: string; nombre: string; hectareas: number }
+  _count:      { costos: number }
+}
+ 
+export interface CampanaDetalle extends Omit<CampanaItem, '_count'> {
+  lote:   { id: string; nombre: string; hectareas: number; campoId: string }
+  costos: {
+    id: string
+    categoriaGasto: string
+    descripcion: string
+    montoUsd: number
+    montoArs: number
+    fechaRegistro: string
+  }[]
 }

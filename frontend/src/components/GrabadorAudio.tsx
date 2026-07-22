@@ -2,16 +2,20 @@
 //
 // Botón flotante que abre un modal para grabar audio directamente
 // desde el navegador. Al terminar, manda el audio al backend para
-// que Gemini lo transcriba y extraiga los datos automáticamente.
+// que la IA lo transcriba y extraiga los datos automáticamente.
+// Si la IA no está segura de algo, se muestra un formulario editable
+// (insumo / depósito / lote / cantidad) con autocompletado dinámico
+// para corregir antes de guardar.
 
 import { useState, useRef, useEffect } from 'react'
 import { BASE_URL } from '../lib/api'
+import ComboboxDinamico from './ComboboxDinamico'
 
 type Estado =
   | 'idle'          // Esperando que el usuario toque el botón
   | 'grabando'      // Micrófono activo, grabando
-  | 'procesando'    // Audio enviado, esperando respuesta de Gemini
-  | 'resultado'     // Gemini respondió, mostrando resultado
+  | 'procesando'    // Audio enviado, esperando respuesta de la IA
+  | 'resultado'     // La IA respondió, mostrando resultado
   | 'error'         // Algo falló
 
 interface Resultado {
@@ -22,6 +26,11 @@ interface Resultado {
   advertencias?: string[]
   requiereConfirmacion?: boolean
   audioId?:      string
+  tipoSugerido?:       'ingreso' | 'egreso'
+  insumoIdSugerido?:   string | null
+  loteIdSugerido?:     string | null
+  depositoIdSugerido?: string | null
+  cantidadSugerida?:   number | null
 }
 
 export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => void }) {
@@ -31,6 +40,13 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
   const [resultado, setResultado]     = useState<Resultado | null>(null)
   const [error, setError]             = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState(false)
+
+  // ── Formulario editable de confirmación ─────────────────────────
+  const [tipoForm, setTipoForm]         = useState<'ingreso' | 'egreso'>('egreso')
+  const [insumoForm, setInsumoForm]     = useState('')
+  const [depositoForm, setDepositoForm] = useState('')
+  const [loteForm, setLoteForm]         = useState('')
+  const [cantidadForm, setCantidadForm] = useState('')
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef        = useRef<Blob[]>([])
@@ -44,6 +60,19 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     }
   }, [abierto])
 
+  // Cuando llega un resultado que requiere confirmación, precargamos
+  // el tipo y la cantidad sugeridos por la IA (los combobox de
+  // insumo/depósito/lote se auto-resuelven ellos solos)
+  useEffect(() => {
+    if (estado === 'resultado' && resultado && !resultado.ok && resultado.requiereConfirmacion) {
+      setTipoForm(resultado.tipoSugerido ?? 'egreso')
+      setInsumoForm(resultado.insumoIdSugerido ?? '')
+      setDepositoForm(resultado.depositoIdSugerido ?? '')
+      setLoteForm(resultado.loteIdSugerido ?? '')
+      setCantidadForm(resultado.cantidadSugerida ? String(resultado.cantidadSugerida) : '')
+    }
+  }, [estado, resultado])
+
   function limpiar() {
     if (timerRef.current) clearInterval(timerRef.current)
     if (streamRef.current) {
@@ -56,6 +85,11 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     setSegundos(0)
     setResultado(null)
     setError(null)
+    setTipoForm('egreso')
+    setInsumoForm('')
+    setDepositoForm('')
+    setLoteForm('')
+    setCantidadForm('')
   }
 
   async function iniciarGrabacion() {
@@ -150,7 +184,14 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
 
   async function confirmarRegistro() {
     if (!resultado?.audioId) return
+
+    if (!insumoForm) { setError('Elegí un insumo'); return }
+    if (!depositoForm) { setError('Elegí un depósito'); return }
+    const cantidadNum = parseFloat(cantidadForm.replace(',', '.'))
+    if (!cantidadNum || cantidadNum <= 0) { setError('Ingresá una cantidad válida'); return }
+
     setConfirmando(true)
+    setError(null)
     try {
       const token = localStorage.getItem('sigav_token')
       const res = await fetch(`${BASE_URL}/api/audio/confirmar`, {
@@ -159,7 +200,14 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
           'Content-Type':  'application/json',
           'Authorization': `Bearer ${token}`,
         },
-        body: JSON.stringify({ audioId: resultado.audioId }),
+        body: JSON.stringify({
+          audioId:    resultado.audioId,
+          tipo:       tipoForm,
+          insumoId:   insumoForm,
+          depositoId: depositoForm,
+          loteId:     tipoForm === 'egreso' && loteForm ? loteForm : undefined,
+          cantidad:   cantidadNum,
+        }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`)
@@ -168,7 +216,6 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
       if (onRegistrado) setTimeout(onRegistrado, 1500)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo confirmar el registro')
-      setEstado('error')
     } finally {
       setConfirmando(false)
     }
@@ -278,7 +325,7 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
               <div className="grabar-centro">
                 <div className="grabar-titulo">Procesando...</div>
                 <div className="grabar-spinner"/>
-                <p className="grabar-subtitulo">Gemini está transcribiendo y extrayendo los datos</p>
+                <p className="grabar-subtitulo">La IA está transcribiendo y extrayendo los datos</p>
               </div>
             )}
 
@@ -302,11 +349,65 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
                   <div key={i} className="grabar-aviso">⚠️ {a}</div>
                 ))}
 
+                {/* Formulario editable — solo cuando falta confirmar */}
+                {!resultado.ok && resultado.requiereConfirmacion && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+
+                    <div>
+                      <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--polvo)' }}>Tipo de movimiento</label>
+                      <select
+                        value={tipoForm}
+                        onChange={e => setTipoForm(e.target.value as 'ingreso' | 'egreso')}
+                        style={{ width: '100%', padding: 10, borderRadius: 8, marginTop: 4 }}
+                      >
+                        <option value="ingreso">📦 Ingreso (entró mercadería)</option>
+                        <option value="egreso">🌿 Egreso (se aplicó/usó en el campo)</option>
+                      </select>
+                    </div>
+
+                    <ComboboxDinamico
+                      tipo="insumo"
+                      label="Insumo"
+                      valorInicialTexto={resultado.datos?.insumo ?? ''}
+                      onSeleccionar={(id) => setInsumoForm(id ?? '')}
+                    />
+
+                    <div>
+                      <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--polvo)' }}>Cantidad</label>
+                      <input
+                        type="number"
+                        inputMode="decimal"
+                        value={cantidadForm}
+                        onChange={e => setCantidadForm(e.target.value)}
+                        placeholder="Ej: 200"
+                        style={{ width: '100%', padding: 10, borderRadius: 8, marginTop: 4 }}
+                      />
+                    </div>
+
+                    <ComboboxDinamico
+                      tipo="deposito"
+                      label="Depósito"
+                      valorInicialTexto={resultado.datos?.deposito ?? ''}
+                      onSeleccionar={(id) => setDepositoForm(id ?? '')}
+                    />
+
+                    {tipoForm === 'egreso' && (
+                      <ComboboxDinamico
+                        tipo="lote"
+                        label="Lote"
+                        valorInicialTexto={resultado.datos?.lote ?? ''}
+                        onSeleccionar={(id) => setLoteForm(id ?? '')}
+                      />
+                    )}
+
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', gap: 10, marginTop: 20 }}>
                   {!resultado.ok && resultado.requiereConfirmacion && (
                     <>
                       <button className="btn-primario" style={{ flex: 1 }} onClick={confirmarRegistro} disabled={confirmando}>
-                        {confirmando ? 'Guardando...' : '✅ Confirmar'}
+                        {confirmando ? 'Guardando...' : '✅ Guardar registro'}
                       </button>
                       <button className="btn-secundario" style={{ flex: 1 }} onClick={limpiar} disabled={confirmando}>
                         Reintentar

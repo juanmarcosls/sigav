@@ -149,14 +149,16 @@ export async function audioRoutes(app: FastifyInstance) {
   // datos en el formulario editable y confirma el registro final.
   // Ya no reinterpreta el texto: usa directamente los IDs elegidos. ──
   const confirmarSchema = z.object({
-    audioId:       z.string(),
-    tipo:          z.enum(['ingreso', 'egreso']),
-    insumoId:      z.string(),
-    depositoId:    z.string(),
-    loteId:        z.string().optional(),
-    cantidad:      z.number().positive(),
-    observaciones: z.string().optional(),
-  })
+  audioId:       z.string(),
+  tipo:          z.enum(['ingreso', 'egreso']),
+  insumoId:      z.string(),
+  depositoId:    z.string(),
+  loteId:        z.string().optional(),
+  cantidad:      z.number().positive(),
+  observaciones: z.string().optional(),
+  precioUsd:     z.number().positive().optional(),
+  precioArs:     z.number().positive().optional(),
+})
 
   app.post('/confirmar', auth, async (request, reply) => {
     const { usuarioId, organizacionId } = request.user as any
@@ -166,7 +168,7 @@ export async function audioRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten() })
     }
 
-    const { audioId, tipo, insumoId, depositoId, loteId, cantidad, observaciones } = body.data
+    const { audioId, tipo, insumoId, depositoId, loteId, cantidad, observaciones, precioUsd, precioArs } = body.data
 
     const audioRegistro = await prisma.audioRegistro.findFirst({ where: { id: audioId, organizacionId } })
     if (!audioRegistro) return reply.code(404).send({ error: 'No se encontró el registro de audio a confirmar' })
@@ -187,24 +189,31 @@ if (loteId) {
     try {
       // ── INGRESO ──────────────────────────────────────────────
       if (tipo === 'ingreso') {
-        await prisma.$transaction(async (tx) => {
-          await tx.movimientoStock.create({
-  data: {
-    tipo: 'INGRESO', cantidad,
-    insumoId, depositoId, loteId: lote?.id, usuarioId, audioId: audioRegistro.id,
-    observaciones: observaciones || 'Registro por voz — confirmado manualmente',
-  },
-})
-          await tx.stockActual.upsert({
-            where:  { insumoId_depositoId: { insumoId, depositoId } },
-            update: { cantidad: { increment: cantidad } },
-            create: { insumoId, depositoId, cantidad },
-          })
-          await tx.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'COMPLETADO', procesadoEn: new Date() } })
-        })
+  await prisma.$transaction(async (tx) => {
+    await tx.movimientoStock.create({
+      data: {
+        tipo: 'INGRESO', cantidad,
+        insumoId, depositoId, loteId: lote?.id, usuarioId, audioId: audioRegistro.id,
+        observaciones: observaciones || 'Registro por voz — confirmado manualmente',
+        precioUnitarioUsd: precioUsd,
+        precioUnitarioArs: precioArs,
+      },
+    })
+    await tx.stockActual.upsert({
+      where:  { insumoId_depositoId: { insumoId, depositoId } },
+      update: {
+        cantidad: { increment: cantidad },
+        ...(precioUsd !== undefined && { costoUsd: precioUsd }),
+        ...(precioArs !== undefined && { costoArs: precioArs }),
+      },
+      create: { insumoId, depositoId, cantidad, costoUsd: precioUsd, costoArs: precioArs },
+    })
+    await tx.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'COMPLETADO', procesadoEn: new Date() } })
+  })
 
-        return reply.send({ ok: true, mensaje: `✅ Ingreso registrado: ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${deposito.nombre}` })
-      }
+  const detallePrecio = precioUsd ? ` a USD ${precioUsd}/${insumo.unidad.toLowerCase()}` : precioArs ? ` a ARS ${precioArs}/${insumo.unidad.toLowerCase()}` : ''
+  return reply.send({ ok: true, mensaje: `✅ Ingreso registrado: ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${deposito.nombre}${detallePrecio}` })
+}
 
       // ── EGRESO ───────────────────────────────────────────────
       const stockActual = await prisma.stockActual.findUnique({ where: { insumoId_depositoId: { insumoId, depositoId } } })

@@ -47,6 +47,8 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
   const [depositoForm, setDepositoForm] = useState('')
   const [loteForm, setLoteForm]         = useState('')
   const [cantidadForm, setCantidadForm] = useState('')
+  const [precioForm, setPrecioForm]   = useState('')
+const [monedaForm, setMonedaForm]   = useState<'USD' | 'ARS'>('USD')
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null)
   const chunksRef        = useRef<Blob[]>([])
@@ -90,6 +92,8 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
     setDepositoForm('')
     setLoteForm('')
     setCantidadForm('')
+    setPrecioForm('')
+setMonedaForm('USD')
   }
 
   async function iniciarGrabacion() {
@@ -201,13 +205,18 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
           'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({
-          audioId:    resultado.audioId,
-          tipo:       tipoForm,
-          insumoId:   insumoForm,
-          depositoId: depositoForm,
-          loteId: loteForm || undefined,
-          cantidad:   cantidadNum,
-        }),
+  audioId:    resultado.audioId,
+  tipo:       tipoForm,
+  insumoId:   insumoForm,
+  depositoId: depositoForm,
+  loteId:     loteForm || undefined,
+  cantidad:   cantidadNum,
+  ...(tipoForm === 'ingreso' && precioForm.trim() && {
+    ...(monedaForm === 'USD'
+      ? { precioUsd: parseFloat(precioForm.replace(',', '.')) }
+      : { precioArs: parseFloat(precioForm.replace(',', '.')) }),
+  }),
+}),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error ?? `Error ${res.status}`)
@@ -383,6 +392,32 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
                         style={{ width: '100%', padding: 10, borderRadius: 8, marginTop: 4 }}
                       />
                     </div>
+                    {tipoForm === 'ingreso' && (
+  <div>
+    <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--polvo)' }}>Precio por unidad (opcional)</label>
+    <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+      <select
+        value={monedaForm}
+        onChange={e => setMonedaForm(e.target.value as 'USD' | 'ARS')}
+        style={{ padding: 10, borderRadius: 8, width: 90 }}
+      >
+        <option value="USD">USD</option>
+        <option value="ARS">ARS</option>
+      </select>
+      <input
+        type="number"
+        inputMode="decimal"
+        value={precioForm}
+        onChange={e => setPrecioForm(e.target.value)}
+        placeholder="Ej: 1.20"
+        style={{ flex: 1, padding: 10, borderRadius: 8 }}
+      />
+    </div>
+    <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>
+      Si no lo sabés ahora, dejalo en blanco y cargalo después desde el dashboard.
+    </div>
+  </div>
+)}
 
                     <ComboboxDinamico
                       tipo="deposito"

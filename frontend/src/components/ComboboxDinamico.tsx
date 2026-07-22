@@ -31,27 +31,32 @@ export default function ComboboxDinamico({ tipo, label, valorInicialTexto, onSel
   const debounceRef  = useRef<ReturnType<typeof setTimeout>>()
   const inicializado = useRef(false)
 
-  async function buscar(texto: string, autoSeleccionarFuerte: boolean) {
-    setCargando(true)
-    try {
-      const token = localStorage.getItem('sigav_token')
-      const res = await fetch(`${BASE_URL}/api/audio/opciones?tipo=${tipo}&texto=${encodeURIComponent(texto)}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      })
-      const data = await res.json()
-      setCoincidencias(data.coincidencias ?? [])
-      setSugerirCrear(!!data.sugerirCrear)
-      if (autoSeleccionarFuerte && data.matchFuerte) {
-        setSeleccionadoId(data.matchFuerte.id)
-        setQuery(data.matchFuerte.nombre)
-        onSeleccionar(data.matchFuerte.id, data.matchFuerte.nombre)
-      }
-    } catch {
-      setCoincidencias([])
-    } finally {
-      setCargando(false)
+ async function buscar(texto: string, autoSeleccionarFuerte: boolean) {
+  setCargando(true)
+  try {
+    const token = localStorage.getItem('sigav_token')
+    const res = await fetch(`${BASE_URL}/api/audio/opciones?tipo=${tipo}&texto=${encodeURIComponent(texto)}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+    const data = await res.json()
+    setCoincidencias(data.coincidencias ?? [])
+    setSugerirCrear(!!data.sugerirCrear)
+    if (autoSeleccionarFuerte && data.matchFuerte) {
+      setSeleccionadoId(data.matchFuerte.id)
+      setQuery(data.matchFuerte.nombre)
+      onSeleccionar(data.matchFuerte.id, data.matchFuerte.nombre)
+    } else if (autoSeleccionarFuerte && !data.matchFuerte) {
+      // No hubo match automático: mostramos el dropdown para que el
+      // usuario vea las sugerencias o la opción de crear, en vez de
+      // dejar el campo con texto "fantasma" sin ID asociado.
+      setAbierto(true)
     }
+  } catch {
+    setCoincidencias([])
+  } finally {
+    setCargando(false)
   }
+}
 
   useEffect(() => {
     if (inicializado.current) return
@@ -98,9 +103,13 @@ export default function ComboboxDinamico({ tipo, label, valorInicialTexto, onSel
         onBlur={() => setTimeout(() => setAbierto(false), 150)}
         placeholder={`Escribí para buscar...`}
         style={{
-          width: '100%', padding: 10, borderRadius: 8, marginTop: 4,
-          border: seleccionadoId ? '1.5px solid var(--pasto)' : '1px solid #ccc',
-        }}
+  width: '100%', padding: 10, borderRadius: 8, marginTop: 4,
+  border: seleccionadoId
+    ? '1.5px solid var(--pasto)'
+    : query.trim()
+      ? '1.5px solid #E0A030'
+      : '1px solid #ccc',
+}}
       />
 
       {abierto && (coincidencias.length > 0 || sugerirCrear) && (

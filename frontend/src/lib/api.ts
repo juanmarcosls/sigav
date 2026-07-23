@@ -142,10 +142,11 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
       request<UsuarioGestion>('/api/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
     editar: (id: string, datos: Partial<CrearUsuarioInput & { activo: boolean }>) =>
       request<UsuarioGestion>(`/api/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
-      resetearPin: (id: string) =>
-      request<{ ok: boolean; mensaje: string }>(`/api/usuarios/${id}/resetear-pin`, {
-        method: 'PATCH',
-      }),
+     resetearPin: (id: string) =>
+  request<{ ok: boolean; mensaje: string }>(`/api/usuarios/${id}/resetear-pin`, {
+    method: 'PATCH',
+    body: JSON.stringify({}),
+  }),
     desactivar: (id: string) =>
       request<{ ok: boolean; mensaje: string }>(`/api/usuarios/${id}`, { method: 'DELETE' }),
   },

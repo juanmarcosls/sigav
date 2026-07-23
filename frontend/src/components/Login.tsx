@@ -1,9 +1,14 @@
 // frontend/src/components/Login.tsx
 //
 // Flujo de 3 pasos:
-// 1. Ingresás el teléfono → verificamos si existe
-// 2a. Si existe → pedimos el PIN → login
-// 2b. Si no existe → pedimos nombre + PIN nuevo → registro automático
+// 1. Ingresas caracteristica + numero (sin 0, sin 15, sin +54) -> verificamos si existe
+// 2a. Si existe -> pedimos el PIN -> login
+// 2b. Si no existe -> pedimos nombre + PIN nuevo -> registro automatico
+//
+// El backend normaliza el numero (agrega 549 y guarda siempre en el
+// mismo formato), asi que el usuario solo tiene que escribir los 10
+// digitos de su caracteristica + numero, tal cual figura en su tarjeta
+// SIM o como se lo diria a alguien por telefono localmente.
 
 import { useState, FormEvent, useRef, useEffect } from 'react'
 import { api } from '../lib/api'
@@ -22,7 +27,7 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
   const inputRefs = useRef<(HTMLInputElement | null)[]>([])
 
   useEffect(() => {
-    // Foco automático en el primer input de PIN al cambiar de paso
+    // Foco automatico en el primer input de PIN al cambiar de paso
     if (paso !== 'telefono') {
       setTimeout(() => inputRefs.current[0]?.focus(), 100)
     }
@@ -31,7 +36,7 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
   const pinCompleto = pin.join('')
 
   function handlePinChange(index: number, value: string) {
-    if (!/^\d*$/.test(value)) return // Solo números
+    if (!/^\d*$/.test(value)) return // Solo numeros
     const nuevoPIN = [...pin]
     nuevoPIN[index] = value.slice(-1)
     setPin(nuevoPIN)
@@ -50,8 +55,8 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
     e.preventDefault()
     setError(null)
     const tel = telefono.replace(/[^0-9]/g, '')
-    if (tel.length < 10) {
-      setError('Ingresá tu número completo con código de país (ej: 5493516000000)')
+    if (tel.length !== 10) {
+      setError('Ingresá tu característica y número, sin 0 ni 15 (10 dígitos en total). Ej: 3576525212')
       return
     }
     setCargando(true)
@@ -124,14 +129,14 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
           </div>
         </div>
 
-        {/* ── Paso 1: Teléfono ───────────────────────────── */}
+        {/* -- Paso 1: Telefono ------------------------------- */}
         {paso === 'telefono' && (
           <form onSubmit={handleTelefono} className="login-form">
             <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 6, textAlign: 'center' }}>
               Ingresá tu número de celular
             </div>
             <div style={{ fontSize: 13, color: 'var(--polvo)', textAlign: 'center', marginBottom: 20 }}>
-              Con código de país y área, sin el 0 ni el 15
+              Solo característica y número — sin el 0, sin el 15 y sin el código de país
             </div>
 
             <label className="login-label">
@@ -139,28 +144,29 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
               <input
                 type="tel"
                 className="login-input"
-                placeholder="5493516000000"
+                placeholder="3576525212"
                 value={telefono}
                 onChange={(e) => setTelefono(e.target.value.replace(/[^0-9]/g, ''))}
                 disabled={cargando}
                 autoFocus
                 inputMode="numeric"
+                maxLength={10}
               />
             </label>
 
             <div style={{ fontSize: 11, color: 'var(--polvo)', marginTop: -8, marginBottom: 16 }}>
-              Ejemplo: si tu celular es 0351 5-555555 → escribí 5493515555555
+              Ejemplo: si tu celular es 0351 15-555555, escribí solo 3515555555
             </div>
 
             {error && <div className="login-error">{error}</div>}
 
-            <button type="submit" className="login-btn" disabled={cargando || telefono.length < 10}>
+            <button type="submit" className="login-btn" disabled={cargando || telefono.length !== 10}>
               {cargando ? 'Verificando...' : 'Continuar →'}
             </button>
           </form>
         )}
 
-        {/* ── Paso 2a: PIN de login ──────────────────────── */}
+        {/* -- Paso 2a: PIN de login --------------------------- */}
         {paso === 'pin-login' && (
           <form onSubmit={handleLogin} className="login-form">
             <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 4, textAlign: 'center' }}>
@@ -205,7 +211,7 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
           </form>
         )}
 
-        {/* ── Paso 2b: Registro nuevo ────────────────────── */}
+        {/* -- Paso 2b: Registro nuevo ------------------------- */}
         {paso === 'registro' && (
           <form onSubmit={handleRegistro} className="login-form">
             <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 4, textAlign: 'center' }}>

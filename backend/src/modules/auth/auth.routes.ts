@@ -1,9 +1,10 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../../config/prisma'
+import { normalizarTelefono, ERROR_TELEFONO_INVALIDO } from '../../utils/telefono'
 
 const loginSchema = z.object({
-  telefono: z.string().min(10),
+  telefono: z.string().min(1, 'Ingresá tu número'),
   // En producción usarías password hasheada.
   // Para el MVP usamos un PIN numérico simple.
   pin: z.string().length(6),
@@ -18,7 +19,12 @@ export async function authRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten() })
     }
 
-    const { telefono, pin } = body.data
+    const { telefono: telefonoCrudo, pin } = body.data
+
+    const telefono = normalizarTelefono(telefonoCrudo)
+    if (!telefono) {
+      return reply.code(400).send({ error: ERROR_TELEFONO_INVALIDO })
+    }
 
     const usuario = await prisma.usuario.findUnique({
       where:   { telefono },
@@ -46,8 +52,7 @@ if ((usuario as any).pin && (usuario as any).pin !== pin) {
       },
       { expiresIn: '7d' }
     )
-
-    return reply.send({
+return reply.send({
       token,
       usuario: {
         id:           usuario.id,

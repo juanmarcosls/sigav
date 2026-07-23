@@ -137,8 +137,8 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: 28 }}>
           <div style={{ fontFamily: 'var(--font-display)', fontSize: 32, fontWeight: 800, color: 'var(--tierra)', letterSpacing: -1 }}>
-            SIGAV
-          </div>
+  Agro Voice
+</div>
           <div style={{ fontSize: 12, color: 'var(--polvo)', letterSpacing: 2, textTransform: 'uppercase', marginTop: 2 }}>
             Gestión Agropecuaria
           </div>

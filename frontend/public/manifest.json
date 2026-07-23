@@ -1,6 +1,6 @@
 {
-  "name": "SIGAV - Gestión Agropecuaria",
-  "short_name": "SIGAV",
+  "name": "Agro Voice - Gestión Agropecuaria",
+  "short_name": "AgroVoice",
   "description": "Sistema Integrado de Gestión Agropecuaria por Voz",
   "start_url": "/",
   "display": "standalone",

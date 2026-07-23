@@ -163,6 +163,43 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
     porLote:   () => request<CostoLote[]>('/api/costos/lotes'),
     evolucion: (semanas = 12) => request<any>(`/api/costos/evolucion?semanas=${semanas}`),
   },
+
+  // ── Granos ──────────────────────────────────────────────────
+  granos: {
+    stock: (filtros?: { cultivo?: string; depositoId?: string }) => {
+      const params = new URLSearchParams()
+      if (filtros?.cultivo)    params.set('cultivo', filtros.cultivo)
+      if (filtros?.depositoId) params.set('depositoId', filtros.depositoId)
+      const qs = params.toString()
+      return request<StockGranoItem[]>(`/api/granos/stock${qs ? `?${qs}` : ''}`)
+    },
+    movimientos: (filtros?: { cultivo?: string; depositoId?: string }) => {
+      const params = new URLSearchParams()
+      if (filtros?.cultivo)    params.set('cultivo', filtros.cultivo)
+      if (filtros?.depositoId) params.set('depositoId', filtros.depositoId)
+      const qs = params.toString()
+      return request<MovimientoGranoItem[]>(`/api/granos/movimientos${qs ? `?${qs}` : ''}`)
+    },
+    registrarMovimiento: (datos: {
+      cultivo: string
+      depositoId: string
+      tipo: 'INGRESO_COSECHA' | 'SALIDA_VENTA' | 'SALIDA_CONSUMO'
+      toneladas: number
+      humedad?: number
+      documento?: string
+      observaciones?: string
+    }) => request<{ ok: boolean; mensaje: string }>('/api/granos/movimiento', {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    }),
+    editarPrecioReferencia: (cultivo: string, depositoId: string, datos: {
+      precioReferUsd?: number | null
+      precioReferArs?: number | null
+    }) => request<StockGranoItem>(`/api/granos/stock/${cultivo}/${depositoId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(datos),
+    }),
+  },
    // ── Campañas ──────────────────────────────────────────────────
   campanas: {
     listar: (estado?: 'activa' | 'finalizada') => {
@@ -329,4 +366,30 @@ export interface UsuarioGestion {
   audiosEnviados: number
   movimientos:    number
   pinResetSolicitado: string | null   // <-- NUEVO: fecha ISO si hay solicitud pendiente, null si no
+}
+
+export interface StockGranoItem {
+  cultivo:        string
+  deposito:       string
+  depositoId:     string
+  tipoDeposito:   string
+  toneladas:      number
+  precioReferUsd: number | null
+  precioReferArs: number | null
+  valorTotalUsd:  number | null
+  valorTotalArs:  number | null
+}
+
+export interface MovimientoGranoItem {
+  id:            string
+  cultivo:       string
+  deposito:      string
+  tipo:          'INGRESO_COSECHA' | 'SALIDA_VENTA' | 'SALIDA_CONSUMO'
+  toneladas:     number
+  humedad:       number | null
+  documento:     string | null
+  observaciones: string | null
+  usuario:       string
+  fechaRegistro: string
+  fechaLabor:    string | null
 }

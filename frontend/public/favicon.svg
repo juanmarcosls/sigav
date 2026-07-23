@@ -1,4 +1,40 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="6" fill="#3B2A1A"/>
-  <text x="16" y="22" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="14" fill="#C8A84B">S</text>
+<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B3A2E"/>
+      <stop offset="100%" stop-color="#0F2A20"/>
+    </linearGradient>
+    <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E8B84B"/>
+      <stop offset="100%" stop-color="#C99A2E"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect x="0" y="0" width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+
+  <!-- Leaf shape (agro) -->
+  <path d="M 256 118
+           C 344 118, 402 176, 402 264
+           C 402 338, 344 380, 256 394
+           C 168 380, 110 338, 110 264
+           C 110 176, 168 118, 256 118 Z"
+        fill="url(#leafGrad)"/>
+
+  <!-- Leaf center vein -->
+  <path d="M 256 138 C 256 220, 256 320, 256 388"
+        stroke="#0F2A20" stroke-width="10" fill="none" stroke-linecap="round" opacity="0.35"/>
+
+  <!-- Sound waves emerging from the leaf (voice) -->
+  <g stroke="#F4F1E8" stroke-linecap="round" fill="none">
+    <path d="M 190 234 L 190 294" stroke-width="16"/>
+    <path d="M 222 206 L 222 322" stroke-width="16"/>
+    <path d="M 256 186 L 256 342" stroke-width="16"/>
+    <path d="M 290 206 L 290 322" stroke-width="16"/>
+    <path d="M 322 234 L 322 294" stroke-width="16"/>
+  </g>
+
+  <!-- Small stem detail at base of leaf -->
+  <path d="M 256 394 C 256 410, 256 420, 256 430"
+        stroke="#E8B84B" stroke-width="14" fill="none" stroke-linecap="round"/>
 </svg>

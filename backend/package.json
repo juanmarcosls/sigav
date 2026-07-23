@@ -1,5 +1,5 @@
 {
-  "name": "sigav-backend",
+  "name": "agro-voice-backend",
   "version": "0.1.0",
   "description": "SIGAV — Backend API",
   "main": "dist/server.js",

@@ -52,6 +52,7 @@ model Usuario {
 
   audios         AudioRegistro[]
   movimientos    MovimientoStock[]
+  movimientosGrano MovimientoGrano[]
 }
 
 enum Rol {
@@ -115,6 +116,7 @@ enum TipoCultivo {
   MAIZ
   TRIGO
   GIRASOL
+  AVENA
   SORGO
   ALFALFA
   BOVINOS_CARNE
@@ -139,6 +141,8 @@ model Deposito {
 
   stocks         StockActual[]
   movimientos    MovimientoStock[]
+  movimientosGrano MovimientoGrano[]
+  stocksGrano      StockGrano[]
 }
 
 enum TipoDeposito {
@@ -352,6 +356,7 @@ model AudioRegistro {
   usuario         Usuario       @relation(fields: [usuarioId], references: [id])
   organizacion    Organizacion  @relation(fields: [organizacionId], references: [id])
   movimientos     MovimientoStock[]
+  movimientosGrano MovimientoGrano[]
 }
 
 enum EstadoProceso {
@@ -361,4 +366,46 @@ enum EstadoProceso {
   VALIDANDO      // Esperando confirmación del usuario
   COMPLETADO     // Registrado en base de datos
   ERROR          // Fallo en el proceso
+}
+
+// ── STOCK DE GRANOS ──────────────────────────────────────────────
+
+model MovimientoGrano {
+  id            String            @id @default(cuid())
+  cultivo       TipoCultivo
+  depositoId    String
+  tipo          TipoMovimientoGrano
+  toneladas     Float
+  humedad       Float?                          // % de humedad, solo relevante en Ingreso Cosecha
+  documento     String?                         // "Parte Cosecha 12", "Contrato SJ-101", etc.
+  observaciones String?
+  usuarioId     String
+  audioId       String?
+  fechaRegistro DateTime          @default(now())
+  fechaLabor    DateTime?
+
+  deposito      Deposito          @relation(fields: [depositoId], references: [id])
+  usuario       Usuario           @relation(fields: [usuarioId], references: [id])
+  audio         AudioRegistro?    @relation(fields: [audioId], references: [id])
+}
+
+enum TipoMovimientoGrano {
+  INGRESO_COSECHA
+  SALIDA_VENTA
+  SALIDA_CONSUMO
+}
+
+// Saldo actual por cultivo + deposito/silo (tabla de estado, no historial)
+model StockGrano {
+  id                String   @id @default(cuid())
+  cultivo           TipoCultivo
+  depositoId        String
+  toneladas         Float    @default(0)
+  precioReferUsd    Float?   // precio de referencia por tonelada, para valorizar
+  precioReferArs    Float?
+  actualizadoEn     DateTime @updatedAt
+
+  deposito          Deposito @relation(fields: [depositoId], references: [id])
+
+  @@unique([cultivo, depositoId])
 }

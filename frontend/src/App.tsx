@@ -18,6 +18,7 @@ const Icon = {
   stock:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>,
   lotes:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>,
   campanas: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>,
+  granos:  () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 2v20M8 6l4-4 4 4M8 12l4 4 4-4M6 18h12"/></svg>,
   costos:  () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>,
   audio:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>,
   alerta:  () => <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
@@ -29,7 +30,7 @@ const Icon = {
   ayuda:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
 }
 
-type Pagina = 'dashboard' | 'stock' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
+type Pagina = 'dashboard' | 'stock' | 'granos' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
@@ -79,13 +80,14 @@ function Dashboard({
 
   // Items de nav, filtrados según lo que cada rol puede ver.
   // OPERARIO: no ve Campañas ni Costos (info financiera).
-  // El resto de las pantallas (Stock, Movimientos, Audios, Ayuda)
+  // El resto de las pantallas (Stock, Granos, Movimientos, Audios, Ayuda)
   // son operativas y las ve todo el mundo.
   const navItems = [
     { id: 'dashboard',   label: 'Inicio',       Icon: Icon.home,      visible: true },
     { id: 'lotes',       label: 'Lotes',        Icon: Icon.lotes,     visible: true },
     { id: 'campanas',    label: 'Campañas',     Icon: Icon.campanas,  visible: puedeVerCampanas(rol) },
     { id: 'stock',       label: 'Stock',        Icon: Icon.stock,     visible: true },
+    { id: 'granos',      label: 'Granos',       Icon: Icon.granos,    visible: true },
     { id: 'movimientos', label: 'Movimientos',  Icon: Icon.historial, visible: true },
     { id: 'costos',      label: 'Costos',       Icon: Icon.costos,    visible: puedeVerCostos(rol) },
     { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio,     visible: true },
@@ -97,9 +99,9 @@ function Dashboard({
     <div className="app">
       <aside className="sidebar">
         <div className="sidebar-logo">
-  <h1>Agro Voice</h1>
-  <span>Gestión agropecuaria</span>
-</div>
+          <h1>Agro Voice</h1>
+          <span>Gestión agropecuaria</span>
+        </div>
 
         <nav className="sidebar-nav">
           {navItems.map(({ id, label, Icon: Ic }) => (
@@ -136,6 +138,7 @@ function Dashboard({
               lotes: 'Lotes',
               campanas: 'Campañas',
               stock: 'Inventario',
+              granos: 'Stock de Granos',
               movimientos: 'Historial de movimientos',
               costos: 'Costos',
               audios: 'Audios procesados',
@@ -204,6 +207,7 @@ function Dashboard({
           {error    && <div className="loading" style={{ color: 'var(--alerta)' }}>Error: {error}</div>}
 
           {pagina === 'ayuda' && <Ayuda />}
+          {pagina === 'granos' && <StockGranosScreen />}
 
           {!cargando && dashboard && (
             <>

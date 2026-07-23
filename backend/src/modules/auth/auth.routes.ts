@@ -1,12 +1,13 @@
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
+import bcrypt from 'bcrypt'
 import { prisma } from '../../config/prisma'
 import { normalizarTelefono, ERROR_TELEFONO_INVALIDO } from '../../utils/telefono'
 
+const SALT_ROUNDS = 10
+
 const loginSchema = z.object({
   telefono: z.string().min(1, 'Ingresá tu número'),
-  // En producción usarías password hasheada.
-  // Para el MVP usamos un PIN numérico simple.
   pin: z.string().length(6),
 })
 
@@ -32,17 +33,24 @@ export async function authRoutes(app: FastifyInstance) {
     })
 
     if (!usuario || !usuario.activo) {
-  return reply.code(401).send({ error: 'Credenciales inválidas' })
-}
+      return reply.code(401).send({ error: 'Credenciales inválidas' })
+    }
 
-// Si el usuario tiene PIN configurado, verificarlo
-// Si no tiene PIN (usuarios creados por admin sin PIN), cualquier PIN funciona
-if ((usuario as any).pin && (usuario as any).pin !== pin) {
-  return reply.code(401).send({ error: 'PIN incorrecto' })
-}
+    const pinAlmacenado = (usuario as any).pin as string | null
 
-    // TODO: en producción comparar pin hasheado con bcrypt
-    // Por ahora cualquier PIN de 6 dígitos funciona para el MVP
+    if (!pinAlmacenado) {
+      // Usuario creado por un ADMIN sin PIN todavia (ver usuarios.routes.ts).
+      // Es su primer ingreso: el PIN que escribe ahora queda fijado
+      // como su PIN definitivo, siempre hasheado, nunca en texto plano.
+      const pinHasheado = await bcrypt.hash(pin, SALT_ROUNDS)
+      await prisma.usuario.update({ where: { id: usuario.id }, data: { pin: pinHasheado } })
+    } else {
+      const coincide = await bcrypt.compare(pin, pinAlmacenado)
+      if (!coincide) {
+        return reply.code(401).send({ error: 'PIN incorrecto' })
+      }
+    }
+
     const token = app.jwt.sign(
       {
         usuarioId:      usuario.id,
@@ -52,7 +60,7 @@ if ((usuario as any).pin && (usuario as any).pin !== pin) {
       },
       { expiresIn: '7d' }
     )
-return reply.send({
+    return reply.send({
       token,
       usuario: {
         id:           usuario.id,

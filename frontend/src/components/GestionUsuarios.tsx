@@ -21,6 +21,7 @@ export default function GestionUsuarios() {
   const [cargando, setCargando]     = useState(true)
   const [error, setError]           = useState<string | null>(null)
   const [modalAbierto, setModal]    = useState<'crear' | UsuarioGestion | null>(null)
+  const [aprobandoId, setAprobandoId] = useState<string | null>(null)
 
   const miUsuarioId = getUsuarioActual()?.usuarioId
 
@@ -31,8 +32,7 @@ export default function GestionUsuarios() {
       .catch((e) => setError(e instanceof Error ? e.message : 'Error al cargar usuarios'))
       .finally(() => setCargando(false))
   }
-
-  useEffect(() => { cargar() }, [])
+ useEffect(() => { cargar() }, [])
 
   async function handleDesactivar(usuario: UsuarioGestion) {
     if (!confirm(`¿Desactivar a ${usuario.nombre}? No podrá seguir usando WhatsApp ni el dashboard.`)) return
@@ -53,6 +53,24 @@ export default function GestionUsuarios() {
     }
   }
 
+  // Aprobar la solicitud de "olvidé mi PIN": el admin nunca ve ni
+  // elige el PIN nuevo, solo confirma la identidad de la persona
+  // (la conoce personalmente) y libera el campo para que el usuario
+  // se fije uno propio en su próximo ingreso.
+  async function handleAprobarReseteo(usuario: UsuarioGestion) {
+    if (!confirm(`¿Confirmás que hablaste con ${usuario.nombre} y podés aprobar el reseteo de su PIN?`)) return
+    setAprobandoId(usuario.id)
+    try {
+      const res = await api.usuarios.resetearPin(usuario.id)
+      alert(res.mensaje)
+      cargar()
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'No se pudo aprobar el reseteo')
+    } finally {
+      setAprobandoId(null)
+    }
+  }
+
   if (cargando) return <div className="loading">Cargando usuarios...</div>
   if (error)    return <div className="loading" style={{ color: 'var(--alerta)' }}>Error: {error}</div>
 
@@ -64,8 +82,7 @@ export default function GestionUsuarios() {
           + Agregar usuario
         </button>
       </div>
-
-      <table className="tabla tabla-responsive">
+<table className="tabla tabla-responsive">
         <thead>
           <tr>
             <th>Nombre</th>
@@ -81,6 +98,13 @@ export default function GestionUsuarios() {
             <tr key={u.id} style={{ opacity: u.activo ? 1 : 0.5 }}>
               <td data-label="Nombre" style={{ fontWeight: 500 }}>
                 {u.nombre} {u.id === miUsuarioId && <span style={{ fontSize: 11, color: 'var(--polvo)' }}>(tú)</span>}
+                {u.pinResetSolicitado && (
+                  <div style={{ marginTop: 4 }}>
+                    <span className="badge badge-critico" style={{ fontSize: 10 }}>
+                      🔔 Pidió resetear su PIN
+                    </span>
+                  </div>
+                )}
               </td>
               <td data-label="Teléfono" className="num" style={{ fontSize: 13 }}>{u.telefono}</td>
               <td data-label="Rol">
@@ -97,6 +121,16 @@ export default function GestionUsuarios() {
                 </span>
               </td>
               <td data-label="" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                {u.pinResetSolicitado && (
+                  <button
+                    className="btn-link"
+                    style={{ color: 'var(--pasto)', fontWeight: 600 }}
+                    onClick={() => handleAprobarReseteo(u)}
+                    disabled={aprobandoId === u.id}
+                  >
+                    {aprobandoId === u.id ? 'Aprobando...' : 'Aprobar reseteo'}
+                  </button>
+                )}
                 <button className="btn-link" onClick={() => setModal(u)}>Editar</button>
                 {u.id !== miUsuarioId && (
                   u.activo
@@ -108,8 +142,7 @@ export default function GestionUsuarios() {
           ))}
         </tbody>
       </table>
-
-      {modalAbierto && (
+{modalAbierto && (
         <ModalUsuario
           usuario={modalAbierto === 'crear' ? null : modalAbierto}
           onClose={() => setModal(null)}
@@ -136,13 +169,12 @@ function ModalUsuario({
   const [rol, setRol]           = useState<RolUsuario>(usuario?.rol ?? 'OPERARIO')
   const [guardando, setGuardando] = useState(false)
   const [error, setError]         = useState<string | null>(null)
-
-  async function handleSubmit(e: FormEvent) {
+async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
 
     if (nombre.trim().length < 2) return setError('El nombre es muy corto')
-    if (!esEdicion && telefono.trim().length < 10) return setError('Ingresá el teléfono completo con código de país')
+    if (!esEdicion && telefono.trim().length !== 10) return setError('Ingresá característica y número, sin 0 ni 15 (10 dígitos)')
 
     setGuardando(true)
     try {
@@ -176,21 +208,25 @@ function ModalUsuario({
               autoFocus
             />
           </label>
-
-          <label className="login-label">
+<label className="login-label">
             Teléfono (WhatsApp)
             <input
               type="tel"
               className="login-input"
-              placeholder="5493516000000"
+              placeholder="3576525212"
               value={telefono}
               onChange={(e) => setTelefono(e.target.value.replace(/[^0-9]/g, ''))}
               disabled={guardando || esEdicion}
+              maxLength={10}
               style={esEdicion ? { opacity: 0.6 } : undefined}
             />
-            {esEdicion && (
+            {esEdicion ? (
               <span style={{ fontSize: 11, color: 'var(--polvo)' }}>
                 El teléfono no se puede modificar — es el identificador único en WhatsApp
+              </span>
+            ) : (
+              <span style={{ fontSize: 11, color: 'var(--polvo)' }}>
+                Solo característica y número, sin 0, sin 15 y sin código de país (ej: 3576525212)
               </span>
             )}
           </label>
@@ -220,8 +256,7 @@ function ModalUsuario({
               <option value="ADMIN">Administrador — acceso total</option>
             </select>
           </label>
-
-          {error && <div className="login-error">{error}</div>}
+{error && <div className="login-error">{error}</div>}
 
           <div style={{ display: 'flex', gap: 10, marginTop: 6 }}>
             <button type="button" className="btn-secundario" onClick={onClose} disabled={guardando}>

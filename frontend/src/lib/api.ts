@@ -86,6 +86,11 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
     method: 'POST',
     body: JSON.stringify(datos),
   }),
+  solicitarReseteo: (telefono: string) =>
+      request<{ ok: boolean; mensaje: string }>('/api/auth/solicitar-reseteo', {
+        method: 'POST',
+        body: JSON.stringify({ telefono }),
+      }),
   },
 
   // ── Dashboard ─────────────────────────────────────────────────
@@ -137,6 +142,10 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
       request<UsuarioGestion>('/api/usuarios', { method: 'POST', body: JSON.stringify(datos) }),
     editar: (id: string, datos: Partial<CrearUsuarioInput & { activo: boolean }>) =>
       request<UsuarioGestion>(`/api/usuarios/${id}`, { method: 'PATCH', body: JSON.stringify(datos) }),
+      resetearPin: (id: string) =>
+      request<{ ok: boolean; mensaje: string }>(`/api/usuarios/${id}/resetear-pin`, {
+        method: 'PATCH',
+      }),
     desactivar: (id: string) =>
       request<{ ok: boolean; mensaje: string }>(`/api/usuarios/${id}`, { method: 'DELETE' }),
   },
@@ -305,4 +314,18 @@ export interface CampanaDetalle extends Omit<CampanaItem, '_count'> {
     montoArs: number
     fechaRegistro: string
   }[]
+}
+// ── Agregar en el tipo UsuarioGestion, un campo mas ─────────────────
+ 
+export interface UsuarioGestion {
+  id:             string
+  nombre:         string
+  telefono:       string
+  email:          string | null
+  rol:            RolUsuario
+  activo:         boolean
+  creadoEn:       string
+  audiosEnviados: number
+  movimientos:    number
+  pinResetSolicitado: string | null   // <-- NUEVO: fecha ISO si hay solicitud pendiente, null si no
 }

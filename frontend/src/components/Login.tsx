@@ -13,7 +13,7 @@
 import { useState, FormEvent, useRef, useEffect } from 'react'
 import { api } from '../lib/api'
 
-type Paso = 'telefono' | 'pin-login' | 'registro'
+type Paso = 'telefono' | 'pin-login' | 'registro' | 'reseteo-solicitado'
 
 export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }) {
   const [paso, setPaso]           = useState<Paso>('telefono')
@@ -90,6 +90,21 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
       setError('PIN incorrecto. Verificá e intentá de nuevo.')
       setPin(['', '', '', '', '', ''])
       setTimeout(() => inputRefs.current[0]?.focus(), 50)
+    } finally {
+      setCargando(false)
+    }
+  }
+
+  async function handleSolicitarReseteo() {
+    setError(null)
+    setCargando(true)
+    try {
+      await api.auth.solicitarReseteo(telefono.replace(/[^0-9]/g, ''))
+      setPaso('reseteo-solicitado')
+    } catch {
+      // Igual mostramos el mismo mensaje generico -- no filtramos
+      // si el numero existe o no en el sistema.
+      setPaso('reseteo-solicitado')
     } finally {
       setCargando(false)
     }
@@ -208,6 +223,19 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
             <button type="button" className="grabar-cancelar" style={{ marginTop: 12, display: 'block', width: '100%' }} onClick={() => { setPaso('telefono'); setPin(['','','','','','']); setError(null) }}>
               ← Cambiar número
             </button>
+
+            <button
+              type="button"
+              onClick={handleSolicitarReseteo}
+              disabled={cargando}
+              style={{
+                marginTop: 8, display: 'block', width: '100%', textAlign: 'center',
+                background: 'none', border: 'none', color: 'var(--polvo)',
+                fontSize: 12, cursor: 'pointer', textDecoration: 'underline',
+              }}
+            >
+              ¿Olvidaste tu PIN?
+            </button>
           </form>
         )}
 
@@ -273,6 +301,27 @@ export default function Login({ onLoginExitoso }: { onLoginExitoso: () => void }
               ← Cambiar número
             </button>
           </form>
+        )}
+
+        {/* -- Paso: reseteo solicitado ------------------------ */}
+        {paso === 'reseteo-solicitado' && (
+          <div className="login-form">
+            <div style={{ fontSize: 18, fontWeight: 600, color: 'var(--tierra)', marginBottom: 4, textAlign: 'center' }}>
+              📨 Solicitud enviada
+            </div>
+            <div style={{ fontSize: 13, color: 'var(--polvo)', textAlign: 'center', marginBottom: 20, lineHeight: 1.6 }}>
+              Si tu número está registrado, un administrador va a habilitarte
+              para elegir un PIN nuevo. Avisale personalmente para que lo
+              apruebe más rápido — mientras tanto tu cuenta actual sigue intacta.
+            </div>
+            <button
+              type="button"
+              className="login-btn"
+              onClick={() => { setPaso('telefono'); setTelefono(''); setPin(['','','','','','']); setError(null) }}
+            >
+              Volver al inicio
+            </button>
+          </div>
         )}
 
         <div className="login-ayuda" style={{ marginTop: 20, fontSize: 11 }}>

@@ -42,6 +42,7 @@ model Usuario {
   nombre         String
   telefono       String       @unique  // Número WhatsApp (ej: 5493516XXXXXXX)
   pin            String?   // PIN de 6 dígitos para login desde la app
+  pinResetSolicitado DateTime?   // <-- NUEVO: cuándo pidió resetear el PIN (null = sin solicitud pendiente)
   email          String?      @unique
   rol            Rol          @default(OPERARIO)
   organizacionId String

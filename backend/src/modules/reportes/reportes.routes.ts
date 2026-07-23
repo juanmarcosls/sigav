@@ -2,9 +2,11 @@ import { FastifyInstance } from 'fastify'
 import { generarReportePdf } from './reporte.service'
 import { generarReporteExcel } from './excel.service'
 import { logger } from '../../utils/logger'
+import { requiereRol, ROLES_EXPORTAR_REPORTES } from '../../utils/permisos'
 
 export async function reportesRoutes(app: FastifyInstance) {
-  const auth = { onRequest: [app.authenticate] }
+  // Exportar reportes: todos menos OPERARIO.
+  const auth = { onRequest: [app.authenticate, requiereRol(...ROLES_EXPORTAR_REPORTES)] }
 
   // ── GET /api/reportes/pdf — descarga el reporte ejecutivo en PDF ─
   app.get('/pdf', auth, async (request, reply) => {

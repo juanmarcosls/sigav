@@ -8,13 +8,16 @@ import { extraerEntidadesDeTexto } from '../ia/gemini.service'
 import { resolverLote, resolverInsumo, resolverDepositoParaInsumo, resolverDepositoPrincipal, resolverCampanaActiva, validarStock } from '../ia/resolver.service'
 import { obtenerCotizacionDolar } from '../cotizacion/cotizacion.service'
 import { CategoriaGasto } from '@prisma/client'
+import { requiereRol, ROLES_TODOS_MENOS_CONTABLE, ROLES_GESTION_FINANCIERA } from '../../utils/permisos'
 
 export async function audioRoutes(app: FastifyInstance) {
   app.addContentTypeParser(/^audio\//, { parseAs: 'buffer' }, function (_req, body, done) {
     done(null, body)
   })
 
-  const auth = { onRequest: [app.authenticate] }
+  // Grabar/confirmar por voz: todos menos CONTABLE (que es de
+  // solo lectura de reportes, no opera en el campo).
+  const auth = { onRequest: [app.authenticate, requiereRol(...ROLES_TODOS_MENOS_CONTABLE)] }
 
   app.post('/procesar', auth, async (request, reply) => {
     const { usuarioId, organizacionId } = request.user as any
@@ -56,7 +59,7 @@ export async function audioRoutes(app: FastifyInstance) {
       const datosBase = (entidad.datos as any) ?? {}
       const tipoSugerido: 'ingreso' | 'egreso' = entidad.tipo === 'ingreso_compra' ? 'ingreso' : 'egreso'
 
-      // ── Rama 1: no es un egreso claro, o confianza baja ─────────
+      // -- Rama 1: no es un egreso claro, o confianza baja -----------
       if (entidad.tipo !== 'egreso_insumo' || entidad.confianza === 'baja') {
         await prisma.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'VALIDANDO' } })
 
@@ -81,7 +84,7 @@ export async function audioRoutes(app: FastifyInstance) {
       const insumo   = datos.insumo ? await resolverInsumo(datos.insumo, organizacionId) : null
       const deposito = insumo ? await resolverDepositoParaInsumo(insumo.id, organizacionId) : await resolverDepositoPrincipal(organizacionId)
 
-      // ── Rama 2: no se pudo resolver lote/insumo/depósito ────────
+      // -- Rama 2: no se pudo resolver lote/insumo/deposito ----------
       if (!lote || !insumo || !deposito) {
         await prisma.audioRegistro.update({ where: { id: audioRegistro.id }, data: { estadoProceso: 'VALIDANDO' } })
         return reply.send({
@@ -99,7 +102,7 @@ export async function audioRoutes(app: FastifyInstance) {
 
       const { ok: stockOk, disponible } = await validarStock(insumo.id, deposito.id, datos.cantidad)
 
-      // ── Rama 3: stock insuficiente ───────────────────────────────
+      // -- Rama 3: stock insuficiente ------------------------------
       if (!stockOk) {
         return reply.send({
           ok: false, requiereConfirmacion: true, transcripcion,
@@ -145,9 +148,9 @@ export async function audioRoutes(app: FastifyInstance) {
     }
   })
 
-  // ── POST /api/audio/confirmar — el usuario revisó/corrigió los
+  // -- POST /api/audio/confirmar -- el usuario reviso/corrigio los
   // datos en el formulario editable y confirma el registro final.
-  // Ya no reinterpreta el texto: usa directamente los IDs elegidos. ──
+  // Ya no reinterpreta el texto: usa directamente los IDs elegidos. --
   const confirmarSchema = z.object({
   audioId:       z.string(),
   tipo:          z.enum(['ingreso', 'egreso']),
@@ -161,7 +164,7 @@ export async function audioRoutes(app: FastifyInstance) {
 })
 
   app.post('/confirmar', auth, async (request, reply) => {
-    const { usuarioId, organizacionId } = request.user as any
+    const { usuarioId, organizacionId, rol } = request.user as any
 
     const body = confirmarSchema.safeParse(request.body)
     if (!body.success) {
@@ -169,6 +172,13 @@ export async function audioRoutes(app: FastifyInstance) {
     }
 
     const { audioId, tipo, insumoId, depositoId, loteId, cantidad, observaciones, precioUsd, precioArs } = body.data
+
+    // Cargar precio en un ingreso es una decision de valorizacion de
+    // stock -> solo ADMIN/AGRONOMO, tal como en la pantalla de Campañas.
+    // El OPERARIO puede registrar el ingreso igual, simplemente sin precio.
+    if (tipo === 'ingreso' && (precioUsd !== undefined || precioArs !== undefined) && !ROLES_GESTION_FINANCIERA.includes(rol)) {
+      return reply.code(403).send({ error: 'No tenés permisos para cargar el precio del ingreso. Guardalo sin precio; un agrónomo o el admin lo puede completar después.' })
+    }
 
     const audioRegistro = await prisma.audioRegistro.findFirst({ where: { id: audioId, organizacionId } })
     if (!audioRegistro) return reply.code(404).send({ error: 'No se encontró el registro de audio a confirmar' })
@@ -187,7 +197,7 @@ if (loteId) {
 }
 
     try {
-      // ── INGRESO ──────────────────────────────────────────────
+      // -- INGRESO --------------------------------------------------
       if (tipo === 'ingreso') {
   await prisma.$transaction(async (tx) => {
     await tx.movimientoStock.create({
@@ -215,7 +225,7 @@ if (loteId) {
   return reply.send({ ok: true, mensaje: `✅ Ingreso registrado: ${cantidad} ${insumo.unidad.toLowerCase()} de ${insumo.nombre} en ${deposito.nombre}${detallePrecio}` })
 }
 
-      // ── EGRESO ───────────────────────────────────────────────
+      // -- EGRESO -----------------------------------------------------
       const stockActual = await prisma.stockActual.findUnique({ where: { insumoId_depositoId: { insumoId, depositoId } } })
       const disponible  = stockActual?.cantidad ?? 0
       if (disponible < cantidad) {

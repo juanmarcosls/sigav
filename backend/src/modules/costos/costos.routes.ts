@@ -1,11 +1,23 @@
 import { FastifyInstance } from 'fastify'
 import { prisma } from '../../config/prisma'
+import { requiereRol, ROLES_LECTURA_FINANCIERA } from '../../utils/permisos'
 
 export async function costosRoutes(app: FastifyInstance) {
+  // Endpoints exclusivos de la pantalla "Costos" (desglose y
+  // evolucion) -> info financiera de detalle: ADMIN, AGRONOMO, CONTABLE.
+  const soloFinanciero = { onRequest: [app.authenticate, requiereRol(...ROLES_LECTURA_FINANCIERA)] }
+
+  // /lotes y /dashboard se dejan abiertos a todos los roles porque
+  // alimentan tambien el Dashboard de Inicio y la pantalla de Lotes,
+  // que hoy ve todo el mundo (incluido OPERARIO). Si el negocio decide
+  // que el operario no debe ver $ en absoluto, hay que:
+  //   1) gatear estos dos tambien con soloFinanciero, y
+  //   2) en el frontend, mostrarle a OPERARIO una version de
+  //      Inicio/Lotes sin las columnas de Costo/ha y Presupuesto.
   const auth = { onRequest: [app.authenticate] }
 
   // ── GET /api/costos/resumen — resumen general de la campaña ───
-  app.get('/resumen', auth, async (request, reply) => {
+  app.get('/resumen', soloFinanciero, async (request, reply) => {
     const { organizacionId } = request.user as any
 
     // Costos agrupados por categoría en todas las campañas activas
@@ -32,6 +44,7 @@ export async function costosRoutes(app: FastifyInstance) {
   })
 
   // ── GET /api/costos/lotes — costo por hectárea de cada lote ───
+  // (abierto a todos los roles — ver nota arriba)
   app.get('/lotes', auth, async (request, reply) => {
     const { organizacionId } = request.user as any
 
@@ -77,7 +90,7 @@ export async function costosRoutes(app: FastifyInstance) {
   })
 
   // ── GET /api/costos/evolucion — costos acumulados por semana ──
-  app.get('/evolucion', auth, async (request, reply) => {
+  app.get('/evolucion', soloFinanciero, async (request, reply) => {
     const { organizacionId }     = request.user as any
     const { campanaId, semanas = 12 } = request.query as any
 
@@ -119,7 +132,8 @@ export async function costosRoutes(app: FastifyInstance) {
   })
 
   // ── GET /api/costos/dashboard — todo en una sola llamada ──────
-  // Endpoint optimizado para cargar el dashboard con una sola request
+  // Endpoint optimizado para cargar el dashboard con una sola request.
+  // Abierto a todos los roles (ver nota arriba).
   app.get('/dashboard', auth, async (request, reply) => {
     const { organizacionId } = request.user as any
 

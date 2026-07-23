@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useDashboard } from './hooks/useDashboard'
 import { api, getUsuarioActual } from './lib/api'
+import { puedeVerCampanas, puedeVerCostos, puedeGrabarPorVoz, puedeExportarReportes, puedeGestionarUsuarios } from './lib/permisos'
 import Login from './components/Login'
 import HistorialMovimientos from './components/HistorialMovimientos'
 import GestionUsuarios from './components/GestionUsuarios'
@@ -59,7 +60,8 @@ function Dashboard({
   const { dashboard, stock, costos, cargando, error, recargar, ultimaActualizacion } = useDashboard()
   const [exportando, setExportando]   = useState<'pdf' | 'excel' | null>(null)
   const [menuAbierto, setMenuAbierto] = useState(false)
-  const esAdmin = getUsuarioActual()?.rol === 'ADMIN'
+  const rol = getUsuarioActual()?.rol as any
+  const esAdmin = puedeGestionarUsuarios(rol)
 
   async function handleExportar(formato: 'pdf' | 'excel') {
     setMenuAbierto(false)
@@ -74,6 +76,22 @@ function Dashboard({
     }
   }
 
+  // Items de nav, filtrados según lo que cada rol puede ver.
+  // OPERARIO: no ve Campañas ni Costos (info financiera).
+  // El resto de las pantallas (Stock, Movimientos, Audios, Ayuda)
+  // son operativas y las ve todo el mundo.
+  const navItems = [
+    { id: 'dashboard',   label: 'Inicio',       Icon: Icon.home,      visible: true },
+    { id: 'lotes',       label: 'Lotes',        Icon: Icon.lotes,     visible: true },
+    { id: 'campanas',    label: 'Campañas',     Icon: Icon.campanas,  visible: puedeVerCampanas(rol) },
+    { id: 'stock',       label: 'Stock',        Icon: Icon.stock,     visible: true },
+    { id: 'movimientos', label: 'Movimientos',  Icon: Icon.historial, visible: true },
+    { id: 'costos',      label: 'Costos',       Icon: Icon.costos,    visible: puedeVerCostos(rol) },
+    { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio,     visible: true },
+    { id: 'ayuda',       label: 'Ayuda',        Icon: Icon.ayuda,     visible: true },
+    { id: 'usuarios',    label: 'Usuarios',     Icon: Icon.usuarios,  visible: esAdmin },
+  ].filter(item => item.visible)
+
   return (
     <div className="app">
       <aside className="sidebar">
@@ -83,17 +101,7 @@ function Dashboard({
         </div>
 
         <nav className="sidebar-nav">
-          {[
-            { id: 'dashboard',   label: 'Inicio',       Icon: Icon.home      },
-            { id: 'lotes',       label: 'Lotes',        Icon: Icon.lotes     },
-            { id: 'campanas',    label: 'Campañas',     Icon: Icon.campanas  },
-            { id: 'stock',       label: 'Stock',        Icon: Icon.stock     },
-            { id: 'movimientos', label: 'Movimientos',  Icon: Icon.historial },
-            { id: 'costos',      label: 'Costos',       Icon: Icon.costos    },
-            { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio     },
-            { id: 'ayuda',       label: 'Ayuda',        Icon: Icon.ayuda     },
-            ...(esAdmin ? [{ id: 'usuarios', label: 'Usuarios', Icon: Icon.usuarios }] : []),
-          ].map(({ id, label, Icon: Ic }) => (
+          {navItems.map(({ id, label, Icon: Ic }) => (
             <div
               key={id}
               className={`nav-item ${pagina === id ? 'activo' : ''}`}
@@ -140,36 +148,38 @@ function Dashboard({
                 Actualizado {ultimaActualizacion.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
               </span>
             )}
-            <div style={{ position: 'relative' }}>
-              <button
-                onClick={() => setMenuAbierto(v => !v)}
-                disabled={exportando !== null}
-                style={{
-                  background: 'var(--pasto)', border: 'none', borderRadius: 5, cursor: exportando ? 'default' : 'pointer',
-                  color: 'white', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px',
-                  fontSize: 12, fontWeight: 500, opacity: exportando ? 0.7 : 1,
-                }}
-              >
-                <Icon.pdf /> <span className="btn-exportar-texto">{exportando ? `Generando ${exportando.toUpperCase()}...` : 'Exportar'}</span>
-              </button>
-              {menuAbierto && (
-                <>
-                  <div onClick={() => setMenuAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
-                  <div style={{
-                    position: 'absolute', top: '110%', right: 0, zIndex: 61,
-                    background: 'var(--blanco)', border: '1px solid var(--borde)', borderRadius: 6,
-                    boxShadow: 'var(--sombra)', minWidth: 160, maxWidth: '90vw', overflow: 'hidden',
-                  }}>
-                    <div onClick={() => handleExportar('pdf')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
-                      <Icon.pdf /> Reporte en PDF
+            {puedeExportarReportes(rol) && (
+              <div style={{ position: 'relative' }}>
+                <button
+                  onClick={() => setMenuAbierto(v => !v)}
+                  disabled={exportando !== null}
+                  style={{
+                    background: 'var(--pasto)', border: 'none', borderRadius: 5, cursor: exportando ? 'default' : 'pointer',
+                    color: 'white', display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px',
+                    fontSize: 12, fontWeight: 500, opacity: exportando ? 0.7 : 1,
+                  }}
+                >
+                  <Icon.pdf /> <span className="btn-exportar-texto">{exportando ? `Generando ${exportando.toUpperCase()}...` : 'Exportar'}</span>
+                </button>
+                {menuAbierto && (
+                  <>
+                    <div onClick={() => setMenuAbierto(false)} style={{ position: 'fixed', inset: 0, zIndex: 60 }} />
+                    <div style={{
+                      position: 'absolute', top: '110%', right: 0, zIndex: 61,
+                      background: 'var(--blanco)', border: '1px solid var(--borde)', borderRadius: 6,
+                      boxShadow: 'var(--sombra)', minWidth: 160, maxWidth: '90vw', overflow: 'hidden',
+                    }}>
+                      <div onClick={() => handleExportar('pdf')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8 }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+                        <Icon.pdf /> Reporte en PDF
+                      </div>
+                      <div onClick={() => handleExportar('excel')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--borde)' }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+                        <Icon.excel /> Reporte en Excel
+                      </div>
                     </div>
-                    <div onClick={() => handleExportar('excel')} style={{ padding: '10px 14px', fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8, borderTop: '1px solid var(--borde)' }} onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--cielo)')} onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
-                      <Icon.excel /> Reporte en Excel
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </div>
+            )}
             <button onClick={recargar} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--polvo)', display: 'flex', alignItems: 'center', gap: 4 }}>
               <Icon.refresh /> <span className="btn-exportar-texto" style={{ fontSize: 12 }}>Actualizar</span>
             </button>
@@ -200,14 +210,14 @@ function Dashboard({
               {pagina === 'stock'       && <VistaStock stock={stock} />}
               {pagina === 'movimientos' && <HistorialMovimientos />}
               {pagina === 'lotes'       && <VistaLotes costos={costos} />}
-              {pagina === 'campanas'    && <CampanasScreen onCambio={recargar} />}
-              {pagina === 'costos'      && <VistaCostos costos={costos} />}
+              {pagina === 'campanas'    && puedeVerCampanas(rol) && <CampanasScreen onCambio={recargar} />}
+              {pagina === 'costos'      && puedeVerCostos(rol) && <VistaCostos costos={costos} />}
               {pagina === 'audios'      && <VistaAudios audios={dashboard.audiosRecientes} />}
               {pagina === 'usuarios'    && esAdmin && <GestionUsuarios />}
             </>
           )}
         </div>
-        <GrabadorAudio onRegistrado={recargar} />
+        {puedeGrabarPorVoz(rol) && <GrabadorAudio onRegistrado={recargar} />}
       </main>
     </div>
   )

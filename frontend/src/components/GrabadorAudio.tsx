@@ -1,22 +1,23 @@
 // frontend/src/components/GrabadorAudio.tsx
 //
-// Botón flotante que abre un modal para grabar audio directamente
+// Boton flotante que abre un modal para grabar audio directamente
 // desde el navegador. Al terminar, manda el audio al backend para
-// que la IA lo transcriba y extraiga los datos automáticamente.
-// Si la IA no está segura de algo, se muestra un formulario editable
-// (insumo / depósito / lote / cantidad) con autocompletado dinámico
+// que la IA lo transcriba y extraiga los datos automaticamente.
+// Si la IA no esta segura de algo, se muestra un formulario editable
+// (insumo / deposito / lote / cantidad) con autocompletado dinamico
 // para corregir antes de guardar.
 
 import { useState, useRef, useEffect } from 'react'
-import { BASE_URL } from '../lib/api'
+import { BASE_URL, getUsuarioActual } from '../lib/api'
+import { puedeCargarPrecio } from '../lib/permisos'
 import ComboboxDinamico from './ComboboxDinamico'
 
 type Estado =
-  | 'idle'          // Esperando que el usuario toque el botón
-  | 'grabando'      // Micrófono activo, grabando
+  | 'idle'          // Esperando que el usuario toque el boton
+  | 'grabando'      // Microfono activo, grabando
   | 'procesando'    // Audio enviado, esperando respuesta de la IA
-  | 'resultado'     // La IA respondió, mostrando resultado
-  | 'error'         // Algo falló
+  | 'resultado'     // La IA respondio, mostrando resultado
+  | 'error'         // Algo fallo
 
 interface Resultado {
   ok:            boolean
@@ -41,7 +42,10 @@ export default function GrabadorAudio({ onRegistrado }: { onRegistrado?: () => v
   const [error, setError]             = useState<string | null>(null)
   const [confirmando, setConfirmando] = useState(false)
 
-  // ── Formulario editable de confirmación ─────────────────────────
+  const rol = getUsuarioActual()?.rol as any
+  const mostrarPrecio = puedeCargarPrecio(rol)
+
+  // -- Formulario editable de confirmacion -----------------------
   const [tipoForm, setTipoForm]         = useState<'ingreso' | 'egreso'>('egreso')
   const [insumoForm, setInsumoForm]     = useState('')
   const [depositoForm, setDepositoForm] = useState('')
@@ -62,9 +66,9 @@ const [monedaForm, setMonedaForm]   = useState<'USD' | 'ARS'>('USD')
     }
   }, [abierto])
 
-  // Cuando llega un resultado que requiere confirmación, precargamos
+  // Cuando llega un resultado que requiere confirmacion, precargamos
   // el tipo y la cantidad sugeridos por la IA (los combobox de
-  // insumo/depósito/lote se auto-resuelven ellos solos)
+  // insumo/deposito/lote se auto-resuelven ellos solos)
   useEffect(() => {
     if (estado === 'resultado' && resultado && !resultado.ok && resultado.requiereConfirmacion) {
       setTipoForm(resultado.tipoSugerido ?? 'egreso')
@@ -128,7 +132,7 @@ setMonedaForm('USD')
       timerRef.current = setInterval(() => setSegundos(s => s + 1), 1000)
 
     } catch (err) {
-      setError('No se pudo acceder al micrófono. Verificá los permisos del navegador.')
+      setError('No se pudo acceder al microfono. Verifica los permisos del navegador.')
       setEstado('error')
     }
   }
@@ -147,7 +151,7 @@ setMonedaForm('USD')
   async function enviarAudio() {
     const chunks  = chunksRef.current
     if (!chunks.length) {
-      setError('No se grabó ningún audio.')
+      setError('No se grabo ningun audio.')
       setEstado('error')
       return
     }
@@ -175,7 +179,7 @@ setMonedaForm('USD')
       setResultado(data)
       setEstado('resultado')
 
-      // Si se registró exitosamente, notificamos al padre para recargar datos
+      // Si se registro exitosamente, notificamos al padre para recargar datos
       if (data.ok && onRegistrado) {
         setTimeout(onRegistrado, 1500)
       }
@@ -189,10 +193,10 @@ setMonedaForm('USD')
   async function confirmarRegistro() {
     if (!resultado?.audioId) return
 
-    if (!insumoForm) { setError('Elegí un insumo'); return }
-    if (!depositoForm) { setError('Elegí un depósito'); return }
+    if (!insumoForm) { setError('Elegi un insumo'); return }
+    if (!depositoForm) { setError('Elegi un deposito'); return }
     const cantidadNum = parseFloat(cantidadForm.replace(',', '.'))
-    if (!cantidadNum || cantidadNum <= 0) { setError('Ingresá una cantidad válida'); return }
+    if (!cantidadNum || cantidadNum <= 0) { setError('Ingresa una cantidad valida'); return }
 
     setConfirmando(true)
     setError(null)
@@ -211,7 +215,7 @@ setMonedaForm('USD')
   depositoId: depositoForm,
   loteId:     loteForm || undefined,
   cantidad:   cantidadNum,
-  ...(tipoForm === 'ingreso' && precioForm.trim() && {
+  ...(tipoForm === 'ingreso' && mostrarPrecio && precioForm.trim() && {
     ...(monedaForm === 'USD'
       ? { precioUsd: parseFloat(precioForm.replace(',', '.')) }
       : { precioArs: parseFloat(precioForm.replace(',', '.')) }),
@@ -238,7 +242,7 @@ setMonedaForm('USD')
 
   return (
     <>
-      {/* ── Botón flotante ─────────────────────────────────────── */}
+      {/* -- Boton flotante -------------------------------------- */}
       <button
         className="fab-grabar"
         onClick={() => setAbierto(true)}
@@ -253,24 +257,24 @@ setMonedaForm('USD')
         </svg>
       </button>
 
-      {/* ── Modal ──────────────────────────────────────────────── */}
+      {/* -- Modal ------------------------------------------------ */}
       {abierto && (
         <div className="modal-overlay" onClick={() => { if (estado !== 'grabando' && estado !== 'procesando') setAbierto(false) }}>
           <div className="modal-card grabar-card" onClick={e => e.stopPropagation()}>
 
-            {/* Idle — ejemplos + botón de grabar */}
+            {/* Idle -- ejemplos + boton de grabar */}
             {estado === 'idle' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div className="grabar-titulo" style={{ textAlign: 'center' }}>🎙️ Registrar por voz</div>
 
-                {/* Tips de cómo hablar */}
+                {/* Tips de como hablar */}
                 <div style={{ background: '#E8F5E9', borderRadius: 8, padding: '10px 14px' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--pasto)', marginBottom: 6 }}>✅ Decí claramente</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--pasto)', marginBottom: 6 }}>✅ Deci claramente</div>
                   <div style={{ fontSize: 13, color: '#1A1A1A', lineHeight: 1.7 }}>
-                    • <strong>Qué</strong> hiciste (tiramos, aplicamos, cargamos)<br/>
-                    • <strong>Cuánto</strong> (litros, kilos, bolsas)<br/>
-                    • <strong>Qué insumo</strong> (gasoil, glifosato, urea...)<br/>
-                    • <strong>En qué lote</strong> (El Tala, La Paloma...)
+                    • <strong>Que</strong> hiciste (tiramos, aplicamos, cargamos)<br/>
+                    • <strong>Cuanto</strong> (litros, kilos, bolsas)<br/>
+                    • <strong>Que insumo</strong> (gasoil, glifosato, urea...)<br/>
+                    • <strong>En que lote</strong> (El Tala, La Paloma...)
                   </div>
                 </div>
 
@@ -279,9 +283,9 @@ setMonedaForm('USD')
                   <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: 'var(--polvo)', marginBottom: 8 }}>Ejemplos de frases</div>
                   {[
                     { emoji: '⛽', frase: '"Tiramos 500 litros de gasoil en El Tala"' },
-                    { emoji: '🌿', frase: '"Aplicamos 2 litros por hectárea de glifosato en las 80 has de La Paloma"' },
-                    { emoji: '🌾', frase: '"Le pusimos 150 kilos de urea por hectárea en Lote Norte"' },
-                    { emoji: '📦', frase: '"Entraron 200 litros de glifosato al galpón"' },
+                    { emoji: '🌿', frase: '"Aplicamos 2 litros por hectarea de glifosato en las 80 has de La Paloma"' },
+                    { emoji: '🌾', frase: '"Le pusimos 150 kilos de urea por hectarea en Lote Norte"' },
+                    { emoji: '📦', frase: '"Entraron 200 litros de glifosato al galpon"' },
                   ].map((ej, i) => (
                     <div key={i} style={{
                       background: 'var(--cielo)', borderRadius: 6, padding: '8px 12px',
@@ -294,7 +298,7 @@ setMonedaForm('USD')
 
                 {/* Lo que NO hay que decir */}
                 <div style={{ background: '#FFF8E1', borderRadius: 8, padding: '10px 14px' }}>
-                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: '#B8860B', marginBottom: 4 }}>⚠️ Evitá</div>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1, color: '#B8860B', marginBottom: 4 }}>⚠️ Evita</div>
                   <div style={{ fontSize: 12, color: '#5D4E00', lineHeight: 1.6 }}>
                     Mensajes muy cortos ("gasoil en el tala"), sin cantidad ni insumo claro, o mucho ruido de fondo.
                   </div>
@@ -322,9 +326,9 @@ setMonedaForm('USD')
                   </svg>
                 </div>
                 <div className="grabar-timer">{formatearTiempo(segundos)}</div>
-                <p className="grabar-subtitulo">Hablá con claridad</p>
+                <p className="grabar-subtitulo">Habla con claridad</p>
                 <button className="grabar-btn-detener" onClick={detenerGrabacion}>
-                  ⬛ Terminar grabación
+                  ⬛ Terminar grabacion
                 </button>
               </div>
             )}
@@ -334,14 +338,14 @@ setMonedaForm('USD')
               <div className="grabar-centro">
                 <div className="grabar-titulo">Procesando...</div>
                 <div className="grabar-spinner"/>
-                <p className="grabar-subtitulo">La IA está transcribiendo y extrayendo los datos</p>
+                <p className="grabar-subtitulo">La IA esta transcribiendo y extrayendo los datos</p>
               </div>
             )}
 
             {/* Resultado */}
             {estado === 'resultado' && resultado && (
               <div className="grabar-resultado">
-                <div className="grabar-titulo">{resultado.ok ? '✅ Registrado' : '❓ Revisá los datos'}</div>
+                <div className="grabar-titulo">{resultado.ok ? '✅ Registrado' : '❓ Revisa los datos'}</div>
 
                 {resultado.transcripcion && (
                   <div className="grabar-transcripcion">
@@ -358,7 +362,7 @@ setMonedaForm('USD')
                   <div key={i} className="grabar-aviso">⚠️ {a}</div>
                 ))}
 
-                {/* Formulario editable — solo cuando falta confirmar */}
+                {/* Formulario editable -- solo cuando falta confirmar */}
                 {!resultado.ok && resultado.requiereConfirmacion && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
 
@@ -369,8 +373,8 @@ setMonedaForm('USD')
                         onChange={e => setTipoForm(e.target.value as 'ingreso' | 'egreso')}
                         style={{ width: '100%', padding: 10, borderRadius: 8, marginTop: 4 }}
                       >
-                        <option value="ingreso">📦 Ingreso (entró mercadería)</option>
-                        <option value="egreso">🌿 Egreso (se aplicó/usó en el campo)</option>
+                        <option value="ingreso">📦 Ingreso (entro mercaderia)</option>
+                        <option value="egreso">🌿 Egreso (se aplico/uso en el campo)</option>
                       </select>
                     </div>
 
@@ -392,7 +396,10 @@ setMonedaForm('USD')
                         style={{ width: '100%', padding: 10, borderRadius: 8, marginTop: 4 }}
                       />
                     </div>
-                    {tipoForm === 'ingreso' && (
+
+                    {/* Precio: solo ADMIN/AGRONOMO pueden valorizar el
+                        stock. El resto ve el ingreso igual, sin este campo. */}
+                    {tipoForm === 'ingreso' && mostrarPrecio && (
   <div>
     <label style={{ fontSize: 12, fontWeight: 700, color: 'var(--polvo)' }}>Precio por unidad (opcional)</label>
     <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
@@ -414,14 +421,20 @@ setMonedaForm('USD')
       />
     </div>
     <div style={{ fontSize: 11, color: '#999', marginTop: 4 }}>
-      Si no lo sabés ahora, dejalo en blanco y cargalo después desde el dashboard.
+      Si no lo sabes ahora, dejalo en blanco y cargalo despues desde el dashboard.
     </div>
   </div>
 )}
 
+                    {tipoForm === 'ingreso' && !mostrarPrecio && (
+                      <div style={{ fontSize: 11, color: '#999' }}>
+                        El precio de este ingreso lo carga después un agrónomo o el admin desde Campañas.
+                      </div>
+                    )}
+
                     <ComboboxDinamico
                       tipo="deposito"
-                      label="Depósito"
+                      label="Deposito"
                       valorInicialTexto={resultado.datos?.deposito ?? ''}
                       onSeleccionar={(id) => setDepositoForm(id ?? '')}
                     />

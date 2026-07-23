@@ -1,11 +1,9 @@
 // backend/src/modules/campanas/campanas.routes.ts
-// Registrar en server.ts, junto a las demás rutas:
-//   import { campanasRoutes } from './modules/campanas/campanas.routes'
-//   await app.register(campanasRoutes, { prefix: '/api/campanas' })
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../../config/prisma'
 import { TipoCultivo } from '@prisma/client'
+import { requiereRol, ROLES_LECTURA_FINANCIERA, ROLES_GESTION_FINANCIERA } from '../../utils/permisos'
 
 const querySchema = z.object({
   estado: z.enum(['activa', 'finalizada']).optional(),
@@ -20,10 +18,17 @@ const patchSchema = z.object({
 })
 
 export async function campanasRoutes(app: FastifyInstance) {
-  const auth = { onRequest: [app.authenticate] }
+  // Ver campañas (incluye presupuesto/costo) -> info financiera:
+  // ADMIN, AGRONOMO, CONTABLE. El OPERARIO no tiene acceso a esta
+  // pantalla (ni falta que le haga -- es plata, no operacion).
+  const verAuth = { onRequest: [app.authenticate, requiereRol(...ROLES_LECTURA_FINANCIERA)] }
 
-  // ── GET /api/campanas?estado=activa|finalizada&loteId= ─────────
-  app.get('/', auth, async (request, reply) => {
+  // Editar (cultivo real, presupuesto, cerrar campana) -> solo
+  // quien toma decisiones de plata/planificacion: ADMIN, AGRONOMO.
+  const editarAuth = { onRequest: [app.authenticate, requiereRol(...ROLES_GESTION_FINANCIERA)] }
+
+  // -- GET /api/campanas?estado=activa|finalizada&loteId= -----------
+  app.get('/', verAuth, async (request, reply) => {
     const { organizacionId } = request.user as any
     const parsed = querySchema.safeParse(request.query)
     if (!parsed.success) return reply.code(400).send({ error: 'Parámetros inválidos' })
@@ -46,8 +51,8 @@ export async function campanasRoutes(app: FastifyInstance) {
     return reply.send(campanas)
   })
 
-  // ── GET /api/campanas/:id — detalle con costos asociados ────────
-  app.get('/:id', auth, async (request, reply) => {
+  // -- GET /api/campanas/:id -- detalle con costos asociados --------
+  app.get('/:id', verAuth, async (request, reply) => {
     const { organizacionId } = request.user as any
     const { id } = request.params as { id: string }
 
@@ -63,9 +68,9 @@ export async function campanasRoutes(app: FastifyInstance) {
     return reply.send(campana)
   })
 
-  // ── PATCH /api/campanas/:id — editar cultivo real, presupuesto,
-  // nombre o cerrar la campaña (fechaFin) ─────────────────────────
-  app.patch('/:id', auth, async (request, reply) => {
+  // -- PATCH /api/campanas/:id -- editar cultivo real, presupuesto,
+  // nombre o cerrar la campaña (fechaFin) ----------------------------
+  app.patch('/:id', editarAuth, async (request, reply) => {
     const { organizacionId } = request.user as any
     const { id } = request.params as { id: string }
 

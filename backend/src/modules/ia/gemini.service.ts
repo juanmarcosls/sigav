@@ -2,6 +2,10 @@
 //
 // Ahora usa Groq (llama-3.3-70b) para extracción de entidades.
 // Gemini fue reemplazado completamente — todo con Groq, sin límites diarios.
+//
+// MODIFICADO: la normalización de "raw -> datos" ahora depende del
+// tipo de entidad, porque egreso_insumo/ingreso_compra, movimiento_grano
+// y movimiento_hacienda tienen formas de "datos" completamente distintas.
 
 import Groq from 'groq-sdk'
 import { env } from '../../config/env'
@@ -36,35 +40,67 @@ export async function extraerEntidadesDeTexto(transcripcion: string): Promise<En
   const texto = completion.choices[0]?.message?.content ?? ''
 
   let entidad: EntidadExtraida
-try {
-  const raw = JSON.parse(texto)
-
-  // Groq Llama devuelve los datos a nivel raíz (no anidados en "datos")
-  // Normalizamos para que siempre tenga la estructura esperada
-  entidad = {
-    transcripcion:        raw.transcripcion ?? transcripcion,
-    tipo:                 raw.tipo ?? 'desconocido',
-    confianza:            raw.confianza ?? raw.niveles_de_confianza ?? 'media',
-    requiereConfirmacion: raw.requiereConfirmacion ?? false,
-    mensajeConfirmacion:  raw.mensajeConfirmacion ?? '¿Podés confirmar los datos?',
-    advertencias:         raw.advertencias ?? [],
-    datos: raw.datos ?? {
-      // Si los datos vienen a nivel raíz, los agrupamos
-      insumo:        raw.insumo,
-      cantidad:      raw.cantidad_total ?? raw.cantidad,
-      unidad:        raw.unidad,
-      lote:          raw.lote,
-      laborRealizada: raw.laborRealizada ?? raw.labor ?? 'Aplicación',
-      dosis:         raw.dosis,
-      hectareas:     raw.hectareas,
-      fecha:         raw.fecha,
-    },
+  try {
+    const raw = JSON.parse(texto)
+    // Groq Llama devuelve los datos a nivel raíz (no anidados en "datos")
+    // en algunas respuestas. Normalizamos para que siempre tenga la
+    // estructura esperada, según el tipo de entidad detectado.
+    entidad = {
+      transcripcion:        raw.transcripcion ?? transcripcion,
+      tipo:                 raw.tipo ?? 'desconocido',
+      confianza:            raw.confianza ?? raw.niveles_de_confianza ?? 'media',
+      requiereConfirmacion: raw.requiereConfirmacion ?? false,
+      mensajeConfirmacion:  raw.mensajeConfirmacion ?? '¿Podés confirmar los datos?',
+      advertencias:         raw.advertencias ?? [],
+      datos:                raw.datos ?? construirDatosDesdeRaiz(raw),
+    }
+  } catch {
+    logger.error('Groq devolvió JSON inválido:', texto)
+    throw new Error('No se pudo interpretar la respuesta de la IA')
   }
-} catch {
-  logger.error('Groq devolvió JSON inválido:', texto)
-  throw new Error('No se pudo interpretar la respuesta de la IA')
-}
   return entidad
+}
+
+// Cuando Groq no anida los campos en "datos", los reconstruimos según
+// el tipo. Si el tipo no matchea ninguno de los conocidos, mantenemos
+// el fallback original (insumo) para no romper el comportamiento previo.
+function construirDatosDesdeRaiz(raw: any): any {
+  if (raw.tipo === 'movimiento_grano') {
+    return {
+      cultivo:        raw.cultivo,
+      tipoMovimiento: raw.tipoMovimiento ?? raw.tipo_movimiento,
+      toneladas:      raw.toneladas ?? raw.cantidad_total ?? raw.cantidad,
+      deposito:       raw.deposito ?? raw.silo,
+      humedad:        raw.humedad,
+      documento:      raw.documento,
+      precioTon:      raw.precioTon ?? raw.precio_ton ?? raw.precio,
+      moneda:         raw.moneda,
+      fecha:          raw.fecha,
+    }
+  }
+
+  if (raw.tipo === 'movimiento_hacienda') {
+    return {
+      categoria:      raw.categoria,
+      tipoMovimiento: raw.tipoMovimiento ?? raw.tipo_movimiento,
+      cantidad:       raw.cantidad ?? raw.cantidad_total,
+      pesoPromedioKg: raw.pesoPromedioKg ?? raw.peso_promedio_kg ?? raw.peso,
+      documento:      raw.documento,
+      fecha:          raw.fecha,
+    }
+  }
+
+  // Fallback original — pensado para egreso_insumo / ingreso_compra
+  return {
+    insumo:         raw.insumo,
+    cantidad:       raw.cantidad_total ?? raw.cantidad,
+    unidad:         raw.unidad,
+    lote:           raw.lote,
+    laborRealizada: raw.laborRealizada ?? raw.labor ?? 'Aplicación',
+    dosis:          raw.dosis,
+    hectareas:      raw.hectareas,
+    fecha:          raw.fecha,
+  }
 }
 
 // ── Compatibilidad con el worker de WhatsApp ──────────────────────

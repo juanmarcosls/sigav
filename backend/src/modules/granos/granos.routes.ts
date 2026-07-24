@@ -4,12 +4,21 @@
 // se arma solo a partir de los movimientos (Ingreso Cosecha, Salida
 // Venta, Salida Consumo) -- mismo patron que MovimientoStock/StockActual
 // para insumos, pero pensado para toneladas de grano en silo/acopio.
+//
+// MODIFICADO: la lógica de registrar el movimiento se movió a
+// granos.service.ts para poder reusarla desde audio.routes.ts (carga
+// por voz). Esta ruta ahora es un wrapper fino sobre ese service.
+// También se agregó el precio de venta opcional (gateado por rol,
+// igual que el precio de un ingreso de insumo) porque una
+// SALIDA_VENTA ahora también crea un registro económico en Venta.
 
 import { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { prisma } from '../../config/prisma'
 import { TipoCultivo, TipoMovimientoGrano } from '@prisma/client'
-import { requiereRol, ROLES_TODOS_MENOS_CONTABLE } from '../../utils/permisos'
+import { requiereRol, ROLES_TODOS_MENOS_CONTABLE, ROLES_GESTION_FINANCIERA } from '../../utils/permisos'
+import { registrarMovimientoGrano } from './granos.service'
+import { ErrorNegocio } from '../../utils/errores'
 
 const movimientoSchema = z.object({
   cultivo:       z.nativeEnum(TipoCultivo),
@@ -20,6 +29,9 @@ const movimientoSchema = z.object({
   documento:     z.string().optional(),
   observaciones: z.string().optional(),
   fechaLabor:    z.string().optional(),
+  // Solo tiene sentido si tipo === 'SALIDA_VENTA'
+  precioTon:     z.number().positive().optional(),
+  moneda:        z.enum(['ARS', 'USD']).optional(),
 })
 
 const querySchema = z.object({
@@ -105,52 +117,33 @@ export async function granosRoutes(app: FastifyInstance) {
 
   // ── POST /api/granos/movimiento — registrar un movimiento nuevo ─
   app.post('/movimiento', registrarAuth, async (request, reply) => {
-    const { usuarioId, organizacionId } = request.user as any
+    const { usuarioId, organizacionId, rol } = request.user as any
 
     const body = movimientoSchema.safeParse(request.body)
     if (!body.success) return reply.code(400).send({ error: 'Datos inválidos', detalle: body.error.flatten() })
 
-    const { cultivo, depositoId, tipo, toneladas, humedad, documento, observaciones, fechaLabor } = body.data
+    const { cultivo, depositoId, tipo, toneladas, humedad, documento, observaciones, fechaLabor, precioTon, moneda } = body.data
 
-    const deposito = await prisma.deposito.findFirst({ where: { id: depositoId, organizacionId } })
-    if (!deposito) return reply.code(400).send({ error: 'El depósito/silo seleccionado no es válido' })
-
-    // Las salidas (venta/consumo) no pueden dejar el stock en negativo
-    if (tipo !== 'INGRESO_COSECHA') {
-      const stockActual = await prisma.stockGrano.findUnique({
-        where: { cultivo_depositoId: { cultivo, depositoId } },
-      })
-      const disponible = stockActual?.toneladas ?? 0
-      if (disponible < toneladas) {
-        return reply.code(400).send({
-          error: `Stock insuficiente de ${cultivo.toLowerCase()} en ${deposito.nombre}. Disponible: ${disponible} tn.`,
-        })
-      }
+    // Cargar el precio de venta es una decisión de valorización, igual
+    // que cargar precio en un ingreso de insumo -> solo ADMIN/AGRONOMO.
+    if (tipo === 'SALIDA_VENTA' && precioTon !== undefined && !ROLES_GESTION_FINANCIERA.includes(rol)) {
+      return reply.code(403).send({ error: 'No tenés permisos para cargar el precio de venta.' })
     }
 
-    const incremento = tipo === 'INGRESO_COSECHA' ? toneladas : -toneladas
-
-    await prisma.$transaction(async (tx) => {
-      await tx.movimientoGrano.create({
-        data: {
-          cultivo, depositoId, tipo, toneladas, humedad, documento, observaciones,
-          usuarioId,
-          fechaLabor: fechaLabor ? new Date(fechaLabor) : new Date(),
-        },
+    try {
+      const { mensaje } = await registrarMovimientoGrano({
+        organizacionId, usuarioId, cultivo, depositoId, tipo, toneladas,
+        humedad, documento, observaciones,
+        fechaLabor: fechaLabor ? new Date(fechaLabor) : undefined,
+        venta: tipo === 'SALIDA_VENTA' && precioTon !== undefined
+          ? { precioTon, moneda: moneda ?? 'USD' }
+          : undefined,
       })
-
-      await tx.stockGrano.upsert({
-        where:  { cultivo_depositoId: { cultivo, depositoId } },
-        update: { toneladas: { increment: incremento } },
-        create: { cultivo, depositoId, toneladas: incremento < 0 ? 0 : incremento },
-      })
-    })
-
-    const verbo = tipo === 'INGRESO_COSECHA' ? 'Ingresaron' : tipo === 'SALIDA_VENTA' ? 'Salieron (venta)' : 'Salieron (consumo)'
-    return reply.code(201).send({
-      ok: true,
-      mensaje: `✅ ${verbo} ${toneladas} tn de ${cultivo.toLowerCase()} en ${deposito.nombre}.`,
-    })
+      return reply.code(201).send({ ok: true, mensaje })
+    } catch (err) {
+      if (err instanceof ErrorNegocio) return reply.code(err.statusCode).send({ error: err.message })
+      throw err
+    }
   })
 
   // ── PATCH /api/granos/stock/:cultivo/:depositoId — cargar precio

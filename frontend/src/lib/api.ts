@@ -156,6 +156,10 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
     listar: () => request<LoteResumen[]>('/api/lotes'),
     detalle: (id: string) => request<any>(`/api/lotes/${id}`),
   },
+// ── Resumen stocks ─────────────────────────────────────────────────────
+  resumenStocks: {
+    get: () => request<ResumenStocks>('/api/resumen-stocks'),
+  },
 
   // ── Costos ────────────────────────────────────────────────────
   costos: {
@@ -459,4 +463,26 @@ export interface TanqueCombustible {
   porcentajeOcupacion: number | null
   insumos:             { nombre: string; cantidad: number; unidad: string }[]
   alertaBajo:          boolean
+}
+export interface ResumenStocks {
+  valorTotalGeneralUsd: number
+  totalAlertas: number
+  insumos: {
+    itemsConStock: number
+    valorTotalUsd: number
+    alertas: { nombre: string; cantidad: number; unidad: string }[]
+  }
+  granos: {
+    toneladasTotales: number
+    valorTotalUsd: number
+  }
+  hacienda: {
+    cabezasTotales: number
+    valorTotalUsd: number
+  }
+  combustible: {
+    litrosTotales: number
+    valorTotalUsd: number
+    tanquesBajos: number
+  }
 }

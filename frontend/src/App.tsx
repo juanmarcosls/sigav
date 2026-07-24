@@ -14,6 +14,7 @@ import CampanasScreen from './components/CampanasScreen'
 import StockGranosScreen from './components/StockGranosScreen'
 import StockHaciendaScreen from './components/StockHaciendaScreen'
 import StockCombustibleScreen from './components/StockCombustibleScreen'
+import ResumenStocksScreen from './components/ResumenStocksScreen'
 
 const Icon = {
   home:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -38,9 +39,13 @@ combustible: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
   <path d="M3 22h12M6 22V4a1 1 0 011-1h4a1 1 0 011 1v18M13 8h3l2 3v7a1 1 0 01-1 1h-1"/>
   <circle cx="16" cy="14" r="1"/>
 </svg>,
+resumen: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+  <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+  <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+</svg>,
 }
 
-type Pagina = 'dashboard' | 'stock' | 'granos' | 'hacienda' | 'combustible' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
+type Pagina = 'dashboard' | 'resumen' | 'stock' | 'granos' | 'hacienda' | 'combustible' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
@@ -93,20 +98,20 @@ function Dashboard({
   // El resto de las pantallas (Stock, Granos, Movimientos, Audios, Ayuda)
   // son operativas y las ve todo el mundo.
   const navItems = [
-    { id: 'dashboard',   label: 'Inicio',       Icon: Icon.home,      visible: true },
-    { id: 'lotes',       label: 'Lotes',        Icon: Icon.lotes,     visible: true },
-    { id: 'campanas',    label: 'Campañas',     Icon: Icon.campanas,  visible: puedeVerCampanas(rol) },
-    { id: 'stock',       label: 'Stock',        Icon: Icon.stock,     visible: true },
-    { id: 'granos',      label: 'Granos',       Icon: Icon.granos,    visible: true },
-    { id: 'movimientos', label: 'Movimientos',  Icon: Icon.historial, visible: true },
-    { id: 'costos',      label: 'Costos',       Icon: Icon.costos,    visible: puedeVerCostos(rol) },
-    { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio,     visible: true },
-    { id: 'ayuda',       label: 'Ayuda',        Icon: Icon.ayuda,     visible: true },
-    { id: 'usuarios',    label: 'Usuarios',     Icon: Icon.usuarios,  visible: esAdmin },
-    { id: 'granos',   label: 'Granos',   Icon: Icon.granos,   visible: true },
-{ id: 'hacienda', label: 'Hacienda', Icon: Icon.hacienda, visible: true },  // <-- nuevo
-{ id: 'combustible', label: 'Combustible', Icon: Icon.combustible, visible: true },
-  ].filter(item => item.visible)
+  { id: 'dashboard',    label: 'Inicio',        Icon: Icon.home,        visible: true },
+  { id: 'lotes',        label: 'Lotes',         Icon: Icon.lotes,       visible: true },
+  { id: 'campanas',     label: 'Campañas',      Icon: Icon.campanas,    visible: puedeVerCampanas(rol) },
+  { id: 'resumen',      label: 'Resumen Stocks',Icon: Icon.resumen,     visible: true },
+  { id: 'stock',        label: 'Stock',         Icon: Icon.stock,       visible: true },
+  { id: 'granos',       label: 'Granos',        Icon: Icon.granos,      visible: true },
+  { id: 'hacienda',     label: 'Hacienda',      Icon: Icon.hacienda,    visible: true },
+  { id: 'combustible',  label: 'Combustible',   Icon: Icon.combustible, visible: true },
+  { id: 'movimientos',  label: 'Movimientos',   Icon: Icon.historial,   visible: true },
+  { id: 'costos',       label: 'Costos',        Icon: Icon.costos,     visible: puedeVerCostos(rol) },
+  { id: 'audios',       label: 'Audios IA',     Icon: Icon.audio,      visible: true },
+  { id: 'ayuda',        label: 'Ayuda',         Icon: Icon.ayuda,      visible: true },
+  { id: 'usuarios',     label: 'Usuarios',      Icon: Icon.usuarios,   visible: esAdmin },
+].filter(item => item.visible)
 
   return (
     <div className="app">
@@ -159,6 +164,7 @@ function Dashboard({
               ayuda: 'Ayuda y ejemplos',
   hacienda: 'Composición del Rodeo',
   combustible: 'Tanques de Combustible',
+  resumen: 'Resumen General de Stocks',
             }[pagina]}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -225,6 +231,7 @@ function Dashboard({
           {pagina === 'granos' && <StockGranosScreen />}
           {pagina === 'hacienda' && <StockHaciendaScreen />}
           {pagina === 'combustible' && <StockCombustibleScreen />}
+          {pagina === 'resumen' && <ResumenStocksScreen />}
           
 
           {!cargando && dashboard && (

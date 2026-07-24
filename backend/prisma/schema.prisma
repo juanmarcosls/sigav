@@ -191,6 +191,7 @@ model Deposito {
   id             String       @id @default(cuid())
   nombre         String                          // "Galpón norte", "Tanque principal"
   tipo           TipoDeposito
+  capacidadLitros  Float? 
   campoId        String?
   campo          Campo?       @relation(fields: [campoId], references: [id])
   organizacionId String

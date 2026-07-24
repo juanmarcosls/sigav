@@ -164,6 +164,16 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
     evolucion: (semanas = 12) => request<any>(`/api/costos/evolucion?semanas=${semanas}`),
   },
 
+// ── Combustible ────────────────────────────────────────────────────
+  combustible: {
+    tanques: () => request<TanqueCombustible[]>('/api/combustible/tanques'),
+    editarCapacidad: (id: string, capacidadLitros: number) =>
+      request<{ id: string; nombre: string; capacidadLitros: number }>(`/api/combustible/tanques/${id}/capacidad`, {
+        method: 'PATCH',
+        body: JSON.stringify({ capacidadLitros }),
+      }),
+  },
+
   // ── Granos ──────────────────────────────────────────────────
   granos: {
     stock: (filtros?: { cultivo?: string; depositoId?: string }) => {
@@ -439,4 +449,14 @@ export interface MovimientoHaciendaItem {
   usuario:        string
   fechaRegistro:  string
   fechaLabor:     string | null
+}
+
+export interface TanqueCombustible {
+  id:                  string
+  nombre:              string
+  capacidadLitros:     number | null
+  litrosActuales:      number
+  porcentajeOcupacion: number | null
+  insumos:             { nombre: string; cantidad: number; unidad: string }[]
+  alertaBajo:          boolean
 }

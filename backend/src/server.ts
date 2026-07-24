@@ -20,6 +20,7 @@ import { opcionesRoutes } from './modules/audio/opciones.routes'
 import { campanasRoutes } from './modules/campanas/campanas.routes'
 import { granosRoutes } from './modules/granos/granos.routes'
 import { haciendaRoutes } from './modules/hacienda/hacienda.routes'
+import { combustibleRoutes } from './modules/combustible/combustible.routes'
 
 async function buildServer() {
   const app = Fastify({
@@ -61,6 +62,7 @@ async function buildServer() {
   await app.register(campanasRoutes, { prefix: '/api/campanas' })
   await app.register(granosRoutes, { prefix: '/api/granos' })
   await app.register(haciendaRoutes, { prefix: '/api/hacienda' })
+  await app.register(combustibleRoutes, { prefix: '/api/combustible' })
 
   // ── Manejador de errores global ───────────────────────────────
   app.setErrorHandler((error, _request, reply) => {

@@ -13,6 +13,7 @@ import GrabadorAudio from './components/GrabadorAudio'
 import CampanasScreen from './components/CampanasScreen'
 import StockGranosScreen from './components/StockGranosScreen'
 import StockHaciendaScreen from './components/StockHaciendaScreen'
+import StockCombustibleScreen from './components/StockCombustibleScreen'
 
 const Icon = {
   home:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -33,9 +34,13 @@ const Icon = {
   <path d="M4 10c0-2 2-4 4-4h8c2 0 4 2 4 4v6a2 2 0 01-2 2H6a2 2 0 01-2-2z"/>
   <circle cx="8" cy="9" r="1"/><circle cx="16" cy="9" r="1"/>
 </svg>,
+combustible: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+  <path d="M3 22h12M6 22V4a1 1 0 011-1h4a1 1 0 011 1v18M13 8h3l2 3v7a1 1 0 01-1 1h-1"/>
+  <circle cx="16" cy="14" r="1"/>
+</svg>,
 }
 
-type Pagina = 'dashboard' | 'stock' | 'granos' | 'hacienda' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
+type Pagina = 'dashboard' | 'stock' | 'granos' | 'hacienda' | 'combustible' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
@@ -100,6 +105,7 @@ function Dashboard({
     { id: 'usuarios',    label: 'Usuarios',     Icon: Icon.usuarios,  visible: esAdmin },
     { id: 'granos',   label: 'Granos',   Icon: Icon.granos,   visible: true },
 { id: 'hacienda', label: 'Hacienda', Icon: Icon.hacienda, visible: true },  // <-- nuevo
+{ id: 'combustible', label: 'Combustible', Icon: Icon.combustible, visible: true },
   ].filter(item => item.visible)
 
   return (
@@ -152,6 +158,7 @@ function Dashboard({
               usuarios: 'Gestión de usuarios',
               ayuda: 'Ayuda y ejemplos',
   hacienda: 'Composición del Rodeo',
+  combustible: 'Tanques de Combustible',
             }[pagina]}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -217,6 +224,7 @@ function Dashboard({
           {pagina === 'ayuda' && <Ayuda />}
           {pagina === 'granos' && <StockGranosScreen />}
           {pagina === 'hacienda' && <StockHaciendaScreen />}
+          {pagina === 'combustible' && <StockCombustibleScreen />}
           
 
           {!cargando && dashboard && (

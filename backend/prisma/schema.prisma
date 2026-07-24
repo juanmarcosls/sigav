@@ -29,6 +29,8 @@ model Organizacion {
   compras     Compra[]
   ventas      Venta[]
   audios      AudioRegistro[]
+  movimientosHacienda MovimientoHacienda[]
+  stocksHacienda      StockHacienda[]
 }
 
 enum Plan {
@@ -53,6 +55,7 @@ model Usuario {
   audios         AudioRegistro[]
   movimientos    MovimientoStock[]
   movimientosGrano MovimientoGrano[]
+  movimientosHacienda MovimientoHacienda[]
 }
 
 enum Rol {
@@ -123,6 +126,61 @@ enum TipoCultivo {
   BOVINOS_LECHE
   PORCINOS
   OTRO
+}
+
+// ── STOCK DE HACIENDA (RODEO) ────────────────────────────────────
+
+enum CategoriaHacienda {
+  TORO
+  VACA
+  VAQUILLONA
+  NOVILLO
+  NOVILLITO
+  TERNERO
+  TERNERA
+  OTRO
+}
+
+enum TipoMovimientoHacienda {
+  NACIMIENTO
+  COMPRA
+  VENTA
+  CONSUMO
+  MUERTE
+}
+
+model MovimientoHacienda {
+  id             String                  @id @default(cuid())
+  organizacionId String
+  categoria      CategoriaHacienda
+  tipo           TipoMovimientoHacienda
+  cantidad       Int                                     // cabezas
+  pesoPromedioKg Float?                                  // kg/cab en este movimiento (relevante en venta/compra)
+  documento      String?                                 // "Contrato A-4699", "Guía sanitaria", etc.
+  observaciones  String?
+  usuarioId      String
+  audioId        String?
+  fechaRegistro  DateTime                @default(now())
+  fechaLabor     DateTime?
+
+  organizacion   Organizacion            @relation(fields: [organizacionId], references: [id])
+  usuario        Usuario                 @relation(fields: [usuarioId], references: [id])
+  audio          AudioRegistro?          @relation(fields: [audioId], references: [id])
+}
+
+// Saldo actual por categoria (tabla de estado, no historial)
+model StockHacienda {
+  id              String            @id @default(cuid())
+  organizacionId  String
+  categoria       CategoriaHacienda
+  cantidad        Int               @default(0)          // cabezas
+  pesoPromedioKg  Float?                                  // referencia para valorizar
+  precioReferUsdKg Float?                                 // precio de referencia, USD por kg vivo
+  actualizadoEn   DateTime          @updatedAt
+
+  organizacion    Organizacion      @relation(fields: [organizacionId], references: [id])
+
+  @@unique([organizacionId, categoria])
 }
 
 // ─────────────────────────────────────────────
@@ -357,6 +415,7 @@ model AudioRegistro {
   organizacion    Organizacion  @relation(fields: [organizacionId], references: [id])
   movimientos     MovimientoStock[]
   movimientosGrano MovimientoGrano[]
+  movimientosHacienda MovimientoHacienda[]
 }
 
 enum EstadoProceso {

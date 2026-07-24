@@ -12,6 +12,7 @@ import './index.css'
 import GrabadorAudio from './components/GrabadorAudio'
 import CampanasScreen from './components/CampanasScreen'
 import StockGranosScreen from './components/StockGranosScreen'
+import StockHaciendaScreen from './components/StockHaciendaScreen'
 
 const Icon = {
   home:    () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>,
@@ -28,9 +29,13 @@ const Icon = {
   historial: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 3v5h5"/><path d="M3.05 13A9 9 0 106 5.3L3 8"/><path d="M12 7v5l4 2"/></svg>,
   usuarios: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>,
   ayuda:   () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>,
+  hacienda: () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+  <path d="M4 10c0-2 2-4 4-4h8c2 0 4 2 4 4v6a2 2 0 01-2 2H6a2 2 0 01-2-2z"/>
+  <circle cx="8" cy="9" r="1"/><circle cx="16" cy="9" r="1"/>
+</svg>,
 }
 
-type Pagina = 'dashboard' | 'stock' | 'granos' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
+type Pagina = 'dashboard' | 'stock' | 'granos' | 'hacienda' | 'movimientos' | 'lotes' | 'campanas' | 'costos' | 'audios' | 'usuarios' | 'ayuda'
 
 export default function App() {
   const [pagina, setPagina] = useState<Pagina>('dashboard')
@@ -93,6 +98,8 @@ function Dashboard({
     { id: 'audios',      label: 'Audios IA',    Icon: Icon.audio,     visible: true },
     { id: 'ayuda',       label: 'Ayuda',        Icon: Icon.ayuda,     visible: true },
     { id: 'usuarios',    label: 'Usuarios',     Icon: Icon.usuarios,  visible: esAdmin },
+    { id: 'granos',   label: 'Granos',   Icon: Icon.granos,   visible: true },
+{ id: 'hacienda', label: 'Hacienda', Icon: Icon.hacienda, visible: true },  // <-- nuevo
   ].filter(item => item.visible)
 
   return (
@@ -144,6 +151,7 @@ function Dashboard({
               audios: 'Audios procesados',
               usuarios: 'Gestión de usuarios',
               ayuda: 'Ayuda y ejemplos',
+  hacienda: 'Composición del Rodeo',
             }[pagina]}
           </span>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -208,6 +216,8 @@ function Dashboard({
 
           {pagina === 'ayuda' && <Ayuda />}
           {pagina === 'granos' && <StockGranosScreen />}
+          {pagina === 'hacienda' && <StockHaciendaScreen />}
+          
 
           {!cargando && dashboard && (
             <>

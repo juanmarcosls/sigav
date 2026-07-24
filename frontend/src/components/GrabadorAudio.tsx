@@ -248,13 +248,28 @@ setMonedaForm('USD')
         onClick={() => setAbierto(true)}
         title="Grabar registro de voz"
         aria-label="Grabar registro de voz"
+        style={{
+          width: 84,
+          height: 84,
+          borderRadius: '50%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 2,
+          boxShadow: '0 6px 20px rgba(0,0,0,0.35)',
+          border: '3px solid rgba(255,255,255,0.9)',
+        }}
       >
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
           <path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/>
           <path d="M19 10v2a7 7 0 01-14 0v-2"/>
           <line x1="12" y1="19" x2="12" y2="23"/>
           <line x1="8" y1="23" x2="16" y2="23"/>
         </svg>
+        <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: 0.5, textTransform: 'uppercase', lineHeight: 1 }}>
+          Grabar
+        </span>
       </button>
 
       {/* -- Modal ------------------------------------------------ */}

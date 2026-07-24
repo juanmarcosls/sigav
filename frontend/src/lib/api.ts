@@ -200,6 +200,32 @@ registro: (datos: { telefono: string; nombre: string; pin: string }) =>
       body: JSON.stringify(datos),
     }),
   },
+    // ── Hacienda ──────────────────────────────────────────────────
+  hacienda: {
+    stock: () => request<StockHaciendaItem[]>('/api/hacienda/stock'),
+    movimientos: (categoria?: string) => {
+      const qs = categoria ? `?categoria=${categoria}` : ''
+      return request<MovimientoHaciendaItem[]>(`/api/hacienda/movimientos${qs}`)
+    },
+    registrarMovimiento: (datos: {
+      categoria: string
+      tipo: 'NACIMIENTO' | 'COMPRA' | 'VENTA' | 'CONSUMO' | 'MUERTE'
+      cantidad: number
+      pesoPromedioKg?: number
+      documento?: string
+      observaciones?: string
+    }) => request<{ ok: boolean; mensaje: string }>('/api/hacienda/movimiento', {
+      method: 'POST',
+      body: JSON.stringify(datos),
+    }),
+    editarReferencia: (categoria: string, datos: {
+      pesoPromedioKg?: number | null
+      precioReferUsdKg?: number | null
+    }) => request<StockHaciendaItem>(`/api/hacienda/stock/${categoria}`, {
+      method: 'PATCH',
+      body: JSON.stringify(datos),
+    }),
+  },
    // ── Campañas ──────────────────────────────────────────────────
   campanas: {
     listar: (estado?: 'activa' | 'finalizada') => {
@@ -392,4 +418,25 @@ export interface MovimientoGranoItem {
   usuario:       string
   fechaRegistro: string
   fechaLabor:    string | null
+}
+export interface StockHaciendaItem {
+  categoria:        string
+  cantidad:         number
+  pesoPromedioKg:   number | null
+  precioReferUsdKg: number | null
+  kgTotales:        number | null
+  valorTotalUsd:    number | null
+}
+ 
+export interface MovimientoHaciendaItem {
+  id:             string
+  categoria:      string
+  tipo:           'NACIMIENTO' | 'COMPRA' | 'VENTA' | 'CONSUMO' | 'MUERTE'
+  cantidad:       number
+  pesoPromedioKg: number | null
+  documento:      string | null
+  observaciones:  string | null
+  usuario:        string
+  fechaRegistro:  string
+  fechaLabor:     string | null
 }
